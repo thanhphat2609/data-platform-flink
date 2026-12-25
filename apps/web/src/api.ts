@@ -86,6 +86,11 @@ export const api = {
   createIngestion: (source: T.TableInput) => call<L.Ingestion>("POST", "/ingestions", source),
   acceptChanges: (job: string) => call<L.Ingestion>("POST", `/ingestions/${job}/accept`),
 
+  lake: () => call<L.LakeTable[]>("GET", "/lake"),
+  maintenance: (table: string) => call<L.MaintenanceRun[]>("GET", `/lake/${table}/runs`),
+  lookAfter: (table: string, action: L.MaintenanceAction) =>
+    call<L.MaintenanceRun>("POST", `/lake/${table}/runs`, { action }),
+
   functions: () => call<T.FunctionLine[]>("GET", "/functions"),
   function: (name: string) => call<T.PythonFunction>("GET", `/functions/${name}`),
   createFunction: (made: T.FunctionInput & { name: string }) => call<T.PythonFunction>("POST", "/functions", made),

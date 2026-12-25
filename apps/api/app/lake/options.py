@@ -1,7 +1,6 @@
 """The options that Flink needs to read and write a table of the lake."""
 
 from dataclasses import dataclass
-from typing import Any
 
 from .catalog import CATALOG, NAMESPACE, ROLES, TOKEN, USER
 
@@ -10,20 +9,26 @@ from .catalog import CATALOG, NAMESPACE, ROLES, TOKEN, USER
 class Lake:
     url: str  # of the catalog, as the workers reach it
     secret: str
-    files: dict[str, Any]  # how to reach the storage: Iceberg's options for S3 or Azure
+    files: dict[str, str]  # how to reach the storage: Iceberg's options for S3 or Azure
 
     def options(self, table: str) -> dict[str, str]:
         return {
             "connector": "iceberg",
             "catalog-type": "rest",
             "catalog-name": CATALOG,
+            "catalog-database": NAMESPACE,
+            "catalog-table": table,
+            **self.catalog(),
+        }
+
+    def catalog(self) -> dict[str, str]:
+        """How to sign in to the catalog and reach the files, for all tables."""
+        return {
             "uri": f"{self.url}/api/catalog",
             "warehouse": CATALOG,
             "credential": f"{USER}:{self.secret}",
             "scope": ROLES,
             "oauth2-server-uri": f"{self.url}{TOKEN}",
-            "catalog-database": NAMESPACE,
-            "catalog-table": table,
             **self.files,
         }
 

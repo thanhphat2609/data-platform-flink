@@ -29,4 +29,6 @@ class FakeRunner:
             return httpx.Response(
                 200, json={"job_id": self.on_insert(asked["sql"] or asked["python"], asked["settings"])}
             )
+        if asked["action"] == "maintain" and self.on_insert:
+            return httpx.Response(200, json={"job_id": self.on_insert(asked["table"], {"pipeline.name": "work"})})
         return httpx.Response(200, json={})

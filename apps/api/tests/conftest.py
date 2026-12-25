@@ -44,6 +44,7 @@ def settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
         "LAKE_STORAGE": '{"storageType": "S3"}',
         "LAKE_FILES": '{"io-impl": "S3FileIO"}',
         "CHECK_SOURCES_EVERY_SECONDS": "0.05",
+        "LOOK_AFTER_LAKE_EVERY_SECONDS": "0.05",
         "WATCH_EVERY_SECONDS": "0.05",
         "SAMPLE_EVERY_SECONDS": "0.05",
         "CLEAN_UP_EVERY_SECONDS": "0.05",

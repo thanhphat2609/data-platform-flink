@@ -33,6 +33,12 @@ class Settings(BaseSettings):
     lake_files: dict[str, str]  # how Flink reaches it: the options of Iceberg
     check_sources_every_seconds: float = 60  # has a table changed that is copied into the lake?
 
+    # Looking after the files of the lake.
+    look_after_lake_every_seconds: float = 300
+    lake_merge_after_files: int = 50  # new files since the last time
+    lake_keep_hours: int = 48  # old versions of a table. A backup that is older cannot bring its rows back
+    lake_unused_hours: int = 72  # a file that no version knows may belong to a job that still writes
+
     # The first admin, created when there are no users yet.
     admin_email: str = ""
     admin_password: str = ""

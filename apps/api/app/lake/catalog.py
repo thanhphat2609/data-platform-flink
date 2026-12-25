@@ -57,12 +57,18 @@ class Catalog:
         schema = {"type": "struct", "fields": fields, "identifier-field-ids": [numbers[name] for name in key]}
         # With a key, a new row takes the place of the old one. Flink reads this from the table only.
         properties = {"format-version": "2", **({"write.upsert.enabled": "true"} if key else {})}
+        # Each commit writes a list of all versions of the last days. It is long, and packs well.
+        properties["write.metadata.compression-codec"] = "gzip"
         if not await self._call("POST", _TABLES, {"name": name, "schema": schema, "properties": properties}, but=409):
             raise LakeError(f"The lake already has a table {name}", refused=True)
 
+    async def metadata(self, name: str) -> dict[str, Any]:
+        """All that Iceberg knows about a table: its schemas, its versions, and the numbers of each version."""
+        return (await self._call("GET", f"{_TABLES}/{name}"))["metadata"]
+
     async def change(self, name: str, columns: list[Column]) -> None:
         """Add the columns that the table does not have yet, and give the others the types in `columns`."""
-        found = (await self._call("GET", f"{_TABLES}/{name}"))["metadata"]
+        found = await self.metadata(name)
         now = found["current-schema-id"]
         schema = next(one for one in found["schemas"] if one["schema-id"] == now)
         there = {field["name"]: field for field in schema["fields"]}

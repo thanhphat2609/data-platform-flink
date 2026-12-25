@@ -19,6 +19,7 @@ from .api import (
     ingestions,
     job_actions,
     jobs,
+    lake,
     people,
     queries,
     reviews,
@@ -53,7 +54,7 @@ app = FastAPI(title="Data Platform Flink", lifespan=lifespan, docs_url="/api/doc
 api = APIRouter(prefix="/api/v1")
 running = (jobs, job_actions, ingestions, batch_jobs, batch_runs)
 building = (connections, functions, tables, worksheets, queries, *running)
-operating = (people, reviews, alerts, audit, health, cluster)
+operating = (people, reviews, alerts, audit, health, lake, cluster)
 for part in (auth, *building, *operating):
     api.include_router(part.router)
 

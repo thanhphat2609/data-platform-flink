@@ -12,6 +12,7 @@ import {
   SquareTerminal,
   Table2,
   Users,
+  Waves,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -34,6 +35,7 @@ export const NAV: NavItem[] = [
   { to: "/batch", label: "Batch jobs", Icon: CalendarClock, group: "Build" },
   { to: "/functions", label: "Functions", Icon: SquareFunction, group: "Build" },
   { to: "/operations", label: "Operations", Icon: Gauge, group: "Operate" },
+  { to: "/lake", label: "Lake", Icon: Waves, group: "Operate" },
   { to: "/reviews", label: "Reviews", Icon: ClipboardCheck, group: "Operate", admin: true },
   { to: "/audit", label: "Audit log", Icon: ScrollText, group: "Operate", admin: true },
   { to: "/connections", label: "Connections", Icon: Database, group: "Set up" },
