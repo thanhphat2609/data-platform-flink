@@ -1,0 +1,130 @@
+# The master machine. It runs no user code: that happens on the workers.
+#
+# "node" owns the network, and the other services share it. So they have one address, MASTER_HOST, and a port each,
+# as on a real machine.
+
+x-flink: &flink
+  image: ${FLINK_IMAGE}
+  network_mode: service:node
+  restart: unless-stopped
+  depends_on:
+    zookeeper: { condition: service_healthy }
+
+x-healthcheck: &healthcheck
+  interval: 5s
+  timeout: 5s
+  retries: 30
+
+services:
+  node:
+    image: ${FLINK_IMAGE}
+    entrypoint: ["sleep", "infinity"]
+    init: true
+    hostname: ${MASTER_HOST}
+    container_name: ${MASTER_HOST} # the name Flink's UI shows
+    restart: unless-stopped
+    networks:
+      platform: { aliases: ["${MASTER_HOST}"] }
+
+  zookeeper:
+    image: zookeeper:3.9.7
+    network_mode: service:node
+    restart: unless-stopped
+    depends_on: [node]
+    environment:
+      ZOO_ADMINSERVER_ENABLED: "false"
+    volumes:
+      - zookeeper-data:/data
+      - zookeeper-log:/datalog
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "zkServer.sh", "status"]
+
+  # ---- Cluster "live": short queries from the SQL worksheet ----
+  # No checkpoint interval here: with one, the rows of a query appear only after each checkpoint.
+
+  jobmanager-live:
+    <<: *flink
+    command: jobmanager
+    mem_limit: ${JOBMANAGER_MEMORY}
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.memory.process.size: ${JOBMANAGER_MEMORY}
+        jobmanager.rpc.address: ${MASTER_HOST}
+        high-availability.jobmanager.port: 6123
+        blob.server.port: 6124
+        rest.port: 8081
+        high-availability.zookeeper.quorum: ${MASTER_HOST}:2181
+        high-availability.cluster-id: /live
+        high-availability.storageDir: ${STATE_URI}/live/ha
+        execution.checkpointing.dir: ${STATE_URI}/live/checkpoints
+        execution.checkpointing.savepoint-dir: ${STATE_URI}/live/savepoints
+        ${STORAGE_PROPERTIES}
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/overview"]
+
+  gateway-live:
+    <<: *flink
+    command: >
+      /opt/flink/bin/sql-gateway.sh start-foreground
+      -Dsql-gateway.endpoint.rest.address=0.0.0.0 -Dsql-gateway.endpoint.rest.port=8083
+    mem_limit: 1g
+    environment:
+      FLINK_PROPERTIES: |
+        high-availability.zookeeper.quorum: ${MASTER_HOST}:2181
+        high-availability.cluster-id: /live
+        high-availability.storageDir: ${STATE_URI}/live/ha
+        ${STORAGE_PROPERTIES}
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8083/v1/info"]
+
+  # ---- Cluster "jobs": streaming and batch jobs ----
+
+  jobmanager-jobs:
+    <<: *flink
+    command: jobmanager
+    mem_limit: ${JOBMANAGER_MEMORY}
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.memory.process.size: ${JOBMANAGER_MEMORY}
+        jobmanager.rpc.address: ${MASTER_HOST}
+        high-availability.jobmanager.port: 6223
+        blob.server.port: 6224
+        rest.port: 8082
+        high-availability.zookeeper.quorum: ${MASTER_HOST}:2181
+        high-availability.cluster-id: /jobs
+        high-availability.storageDir: ${STATE_URI}/jobs/ha
+        execution.checkpointing.dir: ${STATE_URI}/jobs/checkpoints
+        execution.checkpointing.savepoint-dir: ${STATE_URI}/jobs/savepoints
+        ${STORAGE_PROPERTIES}
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8082/overview"]
+
+  gateway-jobs:
+    <<: *flink
+    command: >
+      /opt/flink/bin/sql-gateway.sh start-foreground
+      -Dsql-gateway.endpoint.rest.address=0.0.0.0 -Dsql-gateway.endpoint.rest.port=8084
+    mem_limit: 1g
+    environment:
+      FLINK_PROPERTIES: |
+        high-availability.zookeeper.quorum: ${MASTER_HOST}:2181
+        high-availability.cluster-id: /jobs
+        high-availability.storageDir: ${STATE_URI}/jobs/ha
+        execution.checkpointing.interval: ${CHECKPOINT_INTERVAL}
+        ${STORAGE_PROPERTIES}
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8084/v1/info"]
+
+volumes:
+  zookeeper-data:
+  zookeeper-log:
+
+networks:
+  platform:
+    name: ${PLATFORM_NETWORK}
+    external: true

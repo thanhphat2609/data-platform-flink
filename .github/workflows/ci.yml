@@ -1,0 +1,47 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  structure:
+    # Small files, short lines, a complete codemap, formatting, shell scripts, Compose files, this workflow.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: make lint
+      - name: Compose files
+        run: |
+          cd infrastructure
+          export WORKER_HOST=worker-1
+          for file in master/docker-compose.yml worker/docker-compose.yml non-prod/services.yml; do
+            docker compose --env-file non-prod/cluster.env -f "$file" config -q
+          done
+      - run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+
+  cluster:
+    # The real thing: a master, two workers and Kafka. Then lose a worker, restart a JobManager, add a worker.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: make up
+      - run: make test
+      - name: Logs
+        if: failure()
+        run: |
+          make status
+          for name in $(docker ps -a --format '{{.Names}}' | grep '^flink-'); do
+            echo "::group::$name"
+            docker logs --tail 100 "$name" 2>&1
+            echo "::endgroup::"
+          done

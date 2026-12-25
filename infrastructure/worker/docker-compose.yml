@@ -1,0 +1,56 @@
+# A worker machine: one TaskManager for each cluster. To scale, start this file on one more machine with its own
+# WORKER_HOST. The TaskManagers find their JobManager through ZooKeeper; nothing changes on the master.
+
+x-taskmanager: &taskmanager
+  image: ${FLINK_IMAGE}
+  command: taskmanager
+  network_mode: service:node
+  restart: unless-stopped
+  depends_on: [node]
+  mem_limit: ${TASKMANAGER_MEMORY}
+
+services:
+  node:
+    image: ${FLINK_IMAGE}
+    entrypoint: ["sleep", "infinity"]
+    init: true
+    hostname: ${WORKER_HOST}
+    container_name: ${WORKER_HOST} # the name Flink's UI shows
+    restart: unless-stopped
+    networks:
+      platform: { aliases: ["${WORKER_HOST}"] }
+
+  taskmanager-live:
+    <<: *taskmanager
+    cpus: ${TASKMANAGER_CPUS}
+    environment:
+      FLINK_PROPERTIES: |
+        taskmanager.memory.process.size: ${TASKMANAGER_MEMORY}
+        taskmanager.numberOfTaskSlots: ${SLOTS_LIVE}
+        taskmanager.host: ${WORKER_HOST}
+        taskmanager.rpc.port: 6131
+        taskmanager.data.port: 6132
+        high-availability.zookeeper.quorum: ${MASTER_HOST}:2181
+        high-availability.cluster-id: /live
+        high-availability.storageDir: ${STATE_URI}/live/ha
+        ${STORAGE_PROPERTIES}
+
+  taskmanager-jobs:
+    <<: *taskmanager
+    cpus: ${TASKMANAGER_CPUS}
+    environment:
+      FLINK_PROPERTIES: |
+        taskmanager.memory.process.size: ${TASKMANAGER_MEMORY}
+        taskmanager.numberOfTaskSlots: ${SLOTS_JOBS}
+        taskmanager.host: ${WORKER_HOST}
+        taskmanager.rpc.port: 6231
+        taskmanager.data.port: 6232
+        high-availability.zookeeper.quorum: ${MASTER_HOST}:2181
+        high-availability.cluster-id: /jobs
+        high-availability.storageDir: ${STATE_URI}/jobs/ha
+        ${STORAGE_PROPERTIES}
+
+networks:
+  platform:
+    name: ${PLATFORM_NETWORK}
+    external: true

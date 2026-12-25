@@ -1,0 +1,19 @@
+
+# ---- Shared by every Flink process of the platform. Addresses and sizes come from the Compose files. ----
+
+# ZooKeeper remembers the running jobs, so they come back after the JobManager restarts.
+high-availability.type: zookeeper
+# How long the old JobManager stays leader after it is lost (Flink's default is 60 seconds).
+high-availability.zookeeper.client.session-timeout: 20 s
+
+# State is kept in shared storage, never on a machine's disk: any worker can take over.
+state.backend.type: rocksdb
+execution.checkpointing.incremental: true
+execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION
+
+# Notice a lost worker after 20 seconds (Flink's default is 50).
+heartbeat.interval: 5 s
+heartbeat.timeout: 20 s
+
+taskmanager.memory.managed.fraction: 0.3
+env.java.opts.sql-gateway: -Xmx512m

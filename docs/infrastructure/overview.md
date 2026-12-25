@@ -1,0 +1,56 @@
+# Infrastructure
+
+Docker Compose only. Each machine runs one Compose file:
+
+| Machine | File |
+|---|---|
+| Master | `infrastructure/master/docker-compose.yml` |
+| Every worker | `infrastructure/worker/docker-compose.yml` |
+
+On your computer, `infrastructure/non-prod` starts the same two files as separate Compose projects, so each acts like a machine of its own. It adds what real machines get from elsewhere: Kafka and object storage.
+
+## One address for each machine
+
+Every file has a small container called `node`. It does nothing but own the network; the other containers share it. So a machine has one address and each process has its own port, as on a real server.
+
+| Port | On | What |
+|---|---|---|
+| 2181 | master | ZooKeeper |
+| 6123, 6124 | master | JobManager live: messages, files |
+| 6223, 6224 | master | JobManager jobs: messages, files |
+| 8081, 8082 | master | Flink's pages: live, jobs |
+| 8083, 8084 | master | SQL Gateway: live, jobs |
+| 6131, 6132 | worker | TaskManager live: messages, data |
+| 6231, 6232 | worker | TaskManager jobs: messages, data |
+
+Flink has no sign-in of its own. **Whoever reaches these ports can run code on the cluster.** Locally, only the 808x ports are open, and only on `127.0.0.1`. On real machines a firewall must keep all of them inside the private network (milestone 9).
+
+## Settings
+
+The Compose files hold no address, size or password. They read these settings (local values: `infrastructure/non-prod/cluster.env`):
+
+| Setting | Meaning |
+|---|---|
+| `FLINK_IMAGE` | The image; the same on every machine |
+| `MASTER_HOST` | Address of the master |
+| `WORKER_HOST` | Name of this worker; workers only |
+| `PLATFORM_NETWORK` | The Docker network |
+| `STATE_URI` | Where checkpoints and savepoints go |
+| `STORAGE_PROPERTIES` | Flink settings to reach that storage. Holds a key: never commit a real one |
+| `CHECKPOINT_INTERVAL` | How often a job saves its state |
+| `JOBMANAGER_MEMORY`, `TASKMANAGER_MEMORY`, `TASKMANAGER_CPUS` | Limits of each process |
+| `SLOTS_LIVE`, `SLOTS_JOBS` | How many tasks run at once on each worker |
+
+## Versions
+
+| Part | Version | Why |
+|---|---|---|
+| Flink | 2.2.2, Java 17 | The Kafka connector and Iceberg both support it |
+| Kafka connector | 5.1.0-2.2 | Made for Flink 2.2; checked by checksum in the build |
+| ZooKeeper | 3.9.7 | |
+| Kafka | 4.1.1 | Local only |
+| RustFS | 1.1.0 | Local only; stands in for Azure Blob |
+
+## Not tested
+
+Real machines, their firewall, Docker networks across machines, and Azure Blob. The image has Flink's Azure plugin, but nothing has used it yet.
