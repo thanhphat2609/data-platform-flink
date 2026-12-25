@@ -6,9 +6,11 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from ..batch import store as batch_store
 from ..db.models import BatchJob, BatchVersion, Job, JobVersion
+from ..functions.store import code_of
 from ..jobs import store
 from ..jobs.reviews import APPROVED, REFUSED, WAITING
 from ..operations.audit import record
@@ -44,11 +46,11 @@ def list_reviews(_: Admin, db: Db) -> list[Review]:
     waiting: list[Review] = []
     for job in db.scalars(select(Job)):
         if newest[job.id].review == WAITING:
-            waiting.append(_review("job", job, store.versions(db, job.id)))
+            waiting.append(_review(db, "job", job, store.versions(db, job.id)))
     for batch in db.scalars(select(BatchJob)):
         versions = batch_store.versions(db, batch.id)
         if versions[0].review == WAITING:
-            waiting.append(_review("batch", batch, versions))
+            waiting.append(_review(db, "batch", batch, versions))
     return sorted(waiting, key=lambda review: review.created_at)
 
 
@@ -76,7 +78,7 @@ def decide(kind: Kind, job_id: str, number: int, body: Decision, me: Admin, db: 
     db.commit()
 
 
-def _review(kind: Kind, job: Job | BatchJob, versions: list[Any]) -> Review:
+def _review(db: Session, kind: Kind, job: Job | BatchJob, versions: list[Any]) -> Review:
     """`versions`: the newest first."""
     new = versions[0]
     before = next((version for version in versions[1:] if version.review == APPROVED), None)
@@ -89,21 +91,30 @@ def _review(kind: Kind, job: Job | BatchJob, versions: list[Any]) -> Review:
         note=getattr(new, "note", ""),
         created_by=new.created_by,
         created_at=new.created_at,
-        before=_as_text(before) if before else "",
-        after=_as_text(new),
+        before=_as_text(db, before) if before else "",
+        after=_as_text(db, new),
     )
 
 
-def _as_text(version: JobVersion | BatchVersion) -> str:
+def _as_text(db: Session, version: JobVersion | BatchVersion) -> str:
     """Everything that a version says, so that two can be compared line by line."""
     if isinstance(version, JobVersion):
-        lines = [f"-- writes to {version.output}, parallelism {version.parallelism}"]
+        mark = "#" if version.python else "--"
+        lines = [f"{mark} writes to {version.output}, parallelism {version.parallelism}"]
         if version.forget_after_days:
-            lines.append(f"-- forgets a key after {version.forget_after_days} days")
-        return "\n".join([*lines, version.sql])
+            lines.append(f"{mark} forgets a key after {version.forget_after_days} days")
+        return "\n".join([*lines, version.sql or version.python, *_functions(db, version.functions)])
     parts = []
     for task in version.tasks:
         after = f", after {', '.join(task['depends_on'])}" if task["depends_on"] else ""
         head = f"-- {task['name']}: writes to {task['output']}, parallelism {task['parallelism']}{after}"
-        parts.append(f"{head}\n{task['sql']}")
+        parts.append("\n".join([head, task["sql"], *_functions(db, task["functions"])]))
     return "\n\n".join(parts)
+
+
+def _functions(db: Session, functions: dict[str, int]) -> list[str]:
+    """The Python that this version calls is a part of what somebody approves."""
+    return [
+        f"\n# Python function {name}, version {functions[name]}\n{code}"
+        for name, code in code_of(db, functions).items()
+    ]

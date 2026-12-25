@@ -2,7 +2,7 @@
 
 A self-service data platform for Apache Flink: explore Kafka with live SQL, then turn a working query into a streaming or batch job. It runs on Docker, on one master machine and as many workers as you need.
 
-> **Status: milestone 4 of 9, users and operations.** You can explore Kafka topics and database tables with SQL in the browser, turn a query into a job that always runs, build scheduled jobs with several tasks, and work in teams, with reviews, alerts and charts. **Not tested:** SQL Server, real VMs and Azure. See the [roadmap](docs/roadmap.md).
+> **Status: milestone 5 of 9, PyFlink.** You can explore Kafka topics and database tables with SQL in the browser, turn a query into a job that always runs, build scheduled jobs with several tasks, add Python where SQL is not enough, and work in teams, with reviews, alerts and charts. **Not tested:** SQL Server, real VMs and Azure. See the [roadmap](docs/roadmap.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/worksheet-dark.png">
@@ -11,7 +11,7 @@ A self-service data platform for Apache Flink: explore Kafka with live SQL, then
 
 ## Try it
 
-You need Docker and about 8 GB of free memory.
+You need Docker and about 12 GB of free memory.
 
 ```bash
 make up
@@ -23,7 +23,7 @@ Open http://localhost:8080 and sign in with `admin@example.com` and `local-only-
 SELECT city, COUNT(*) AS orders, SUM(amount) AS amount FROM orders GROUP BY city
 ```
 
-More: [run it on your computer](docs/getting-started/local.md), [live SQL](docs/guides/live-sql.md), [streaming jobs](docs/guides/streaming-jobs.md), [batch jobs](docs/guides/batch-jobs.md), [people and reviews](docs/guides/teams.md), [operations](docs/guides/operations.md).
+More: [run it on your computer](docs/getting-started/local.md), [live SQL](docs/guides/live-sql.md), [streaming jobs](docs/guides/streaming-jobs.md), [batch jobs](docs/guides/batch-jobs.md), [Python](docs/guides/python.md), [people and reviews](docs/guides/teams.md), [operations](docs/guides/operations.md).
 
 ## How it fits together
 
@@ -36,20 +36,25 @@ flowchart LR
     api --- db[(Postgres<br/>people, tables, jobs, runs)] --> backup[Daily backup]
     api --> gl[SQL Gateway<br/>live] --> jl[JobManager<br/>live]
     api --> gj[SQL Gateway<br/>jobs] --> jj[JobManager<br/>jobs]
+    api --> rp[Runner<br/>python] --> jp[JobManager<br/>python]
     zk[(ZooKeeper<br/>who leads, which jobs run)]
     jl --- zk
     jj --- zk
+    jp --- zk
   end
   subgraph w1[Worker 1]
     tl1[TaskManager live]
     tj1[TaskManager jobs]
+    tp1[TaskManager python]
   end
   subgraph w2[Worker 2, 3, ...]
     tl2[TaskManager live]
     tj2[TaskManager jobs]
+    tp2[TaskManager python]
   end
   jl --> tl1 & tl2
   jj --> tj1 & tj2
+  jp --> tp1 & tp2
   kafka[(Kafka)] <--> w1 & w2
   sql[(MySQL, SQL Server)] <--> w1 & w2
   w1 & w2 --> state[(Shared storage<br/>checkpoints, savepoints)]
@@ -63,6 +68,7 @@ More in the [architecture overview](docs/architecture/overview.md).
 |---|---|
 | [`apps/web`](apps/web) | the web app: React and TypeScript |
 | [`apps/api`](apps/api) | the API: Python, FastAPI, Postgres |
+| [`apps/runner`](apps/runner) | checks and starts jobs with Python in them |
 | [`infrastructure`](infrastructure/README.md) | Flink image, master, worker, and the local cluster |
 | [`tests`](tests/cluster) | tests that break the running cluster |
 | [`docs`](docs/index.md) | all documentation |
@@ -84,6 +90,13 @@ A batch job runs its tasks in order, by a schedule or after another job.
   <img alt="A run of a batch job: a graph of four tasks that succeeded, and the SQL and log of one of them" src="docs/images/batch-run-light.png">
 </picture>
 
+Where SQL is not enough, write a Python function, try it, and call it in any job.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/function-dark.png">
+  <img alt="A Python function in an editor, and below it three calls with their results" src="docs/images/function-light.png">
+</picture>
+
 ## For the data team
 
 Roles and teams, a review before a job of another team runs, an audit log, alerts to your chat, charts of each job, daily backups.
@@ -97,7 +110,7 @@ Every file is listed in the [codemap](docs/architecture/codemap.md). Reasons are
 
 ## Security in short
 
-The web app has a sign-in with roles, and people write a `SELECT` only: the platform writes every other statement. Flink itself has no sign-in: whoever reaches its ports can run code. Locally every port is open on `127.0.0.1` only. Do not run this on a server that others can reach.
+The web app has a sign-in with roles, and people write a `SELECT` only: the platform writes every other statement. Python is different: it runs as it is written, so [let an admin review it](docs/guides/python.md#for-the-data-team). Flink itself has no sign-in: whoever reaches its ports can run code. Locally every port is open on `127.0.0.1` only. Do not run this on a server that others can reach.
 
 ---
 

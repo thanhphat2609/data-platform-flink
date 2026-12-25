@@ -1,6 +1,7 @@
 # One image for every Flink process: JobManager, TaskManager and SQL Gateway.
 # Every machine must run the same version, so build it once and use it everywhere.
-FROM flink:2.2.2-scala_2.12-java17
+# PyFlink exists for this kind of processor only. Docker on a Mac translates it.
+FROM --platform=linux/amd64 flink:2.2.2-scala_2.12-java17
 
 # Google's copy of Maven Central. The checksum fixes the content, whichever mirror is used.
 ARG MAVEN_MIRROR=https://maven-central.storage-download.googleapis.com/maven2
@@ -47,6 +48,18 @@ ADD --chown=flink:flink --chmod=644 \
 RUN sed -i -e 's/%-5p %-60c %x/%-5p [%X{flink-job-id}] %-60c/' -e 's/size.size=100MB/size.size=10MB/' \
     conf/log4j-console.properties; \
   test "$(grep -c 'flink-job-id' conf/log4j-console.properties)" = 2
+
+# Python, for functions and jobs that users write in it. Flink starts the "python" that it finds first.
+COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
+COPY requirements.txt /tmp/requirements.txt
+RUN set -eu; \
+  apt-get update; \
+  apt-get install -y --no-install-recommends python3; \
+  rm -rf /var/lib/apt/lists/*; \
+  uv venv --python /usr/bin/python3 /opt/python; \
+  VIRTUAL_ENV=/opt/python uv pip install --no-cache --no-deps --require-hashes -r /tmp/requirements.txt; \
+  cp opt/flink-python-*.jar lib/
+ENV PATH=/opt/python/bin:$PATH
 
 COPY shared.yaml /tmp/shared.yaml
 RUN set -eu; \

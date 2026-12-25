@@ -10,3 +10,4 @@ One page for each decision that is costly to change.
 | [0004](0004-sql-first.md) | SQL first, PyFlink later | accepted |
 | [0005](0005-central-iceberg-catalog.md) | One central Iceberg catalog | proposed |
 | [0006](0006-sources.md) | Read databases directly, not through Kafka | accepted |
+| [0007](0007-python-on-its-own-cluster.md) | Python on a cluster of its own, started by a runner | accepted |

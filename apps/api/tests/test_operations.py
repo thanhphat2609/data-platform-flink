@@ -104,7 +104,7 @@ def test_a_failed_job_sends_an_alert(client: TestClient, cluster: FakeCluster, w
 
 
 def test_a_job_that_cannot_start_again_sends_one_alert(client: TestClient, cluster: FakeCluster) -> None:
-    app.state.services.watcher._patience = timedelta(0)
+    app.state.services.watchers["jobs"]._patience = timedelta(0)
     run_job(client)
     cluster.running()[0].tasks_wait = True
     wait_for(lambda: client.get(f"{API}/alerts").json())

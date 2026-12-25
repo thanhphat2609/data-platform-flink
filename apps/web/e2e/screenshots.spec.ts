@@ -33,6 +33,12 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByLabel("Time column")).toBeVisible();
     await shot("add-table");
 
+    await page.goto("/functions/new");
+    await page.getByLabel("Values").fill("130.5\n12\nnull");
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await expect(page.getByRole("row", { name: "size_of(12)" })).toBeVisible();
+    await page.screenshot({ path: `../../docs/images/function-${theme}.png`, fullPage: true });
+
     const job = await runningJob(request);
     await page.goto(`/jobs/${job}`);
     await expect(page.getByRole("status").locator(".badge")).toHaveText("Running", { timeout: 60_000 });

@@ -1,10 +1,10 @@
-import type { EditorView } from "@codemirror/view";
-import { useMemo, useRef, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
-import { api, type Job, type VersionInput } from "../../api";
-import { SqlEditor } from "../../components/SqlEditor";
+import { useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { api, type Code, type Job, type VersionInput } from "../../api";
+import { CodeEditor } from "../../components/CodeEditor";
 import { ErrorBanner } from "../../components/states";
 import { Field, useLoad } from "../../components/ui";
+import { useNames } from "../functions/useNames";
 import { OutputSelect } from "./OutputSelect";
 
 const FORGET = [
@@ -15,30 +15,41 @@ const FORGET = [
   { days: 90, label: "90 days" },
 ];
 
+const PYTHON = `from pyflink.table import Table, TableEnvironment
+from pyflink.table.expressions import col
+
+
+def job(t_env: TableEnvironment) -> Table:
+    orders = t_env.from_path("orders")
+    return orders.where(col("amount") > 100).select(col("order_id"), col("city"), col("amount"))
+`;
+
 export function JobForm({ job, start }: { job?: Job; start: VersionInput }) {
   const navigate = useNavigate();
   const tables = useLoad(api.tables);
-  const editor = useRef<EditorView | null>(null);
   const [form, setForm] = useState<VersionInput>({ ...start, note: "" });
+  const [language, setLanguage] = useState<keyof Code>(start.python ? "python" : "sql");
+  const [texts, setTexts] = useState<Code>({ sql: start.sql, python: start.python || PYTHON });
+  const code: Code = { sql: "", python: "", [language]: texts[language] };
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const set = (change: Partial<VersionInput>) => setForm((now) => ({ ...now, ...change }));
-  const names = useMemo(
-    () => Object.fromEntries((tables.data ?? []).map((t) => [t.name, t.columns.map((column) => column.name)])),
-    [tables.data],
-  );
+  const names = useNames(tables.data);
 
-  /** With a table for the results, Flink also checks that the columns fit it. */
-  const check = async (sql: string) => (await (form.output ? api.checkJob(sql, form.output) : api.check(sql))).problem;
+  /** Needs the table for the results: Flink also checks that the columns fit it. */
+  const check = async () => (form.output ? (await api.checkJob(code, form.output)).problem : null);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setSaving(true);
     setError(null);
+    const version = { ...form, ...code };
     try {
-      const saved = job ? await api.addVersion(job.id, form) : await api.createJob({ ...form, name, description });
+      const saved = job
+        ? await api.addVersion(job.id, version)
+        : await api.createJob({ ...version, name, description });
       navigate(`/jobs/${saved.id}`);
     } catch (failure) {
       setError(failure);
@@ -58,23 +69,45 @@ export function JobForm({ job, start }: { job?: Job; start: VersionInput }) {
           </Field>
         </div>
       )}
-      <div className="job-form__sql">
-        <SqlEditor
-          label="SQL of the job"
-          initial={start.sql}
-          names={names}
-          onChange={(sql) => set({ sql })}
-          onRun={() => undefined}
+      {!job && (
+        <fieldset className="choices choices--row">
+          <legend>Write it in</legend>
+          {(["sql", "python"] as const).map((value) => (
+            <label key={value}>
+              <input type="radio" name="language" checked={language === value} onChange={() => setLanguage(value)} />
+              {value === "sql" ? "SQL" : "Python"}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <div className="job-form__code">
+        <CodeEditor
+          key={language}
+          label={language === "sql" ? "SQL of the job" : "Python of the job"}
+          initial={texts[language]}
+          names={language === "sql" ? names : undefined}
+          onChange={(text) => setTexts((now) => ({ ...now, [language]: text }))}
           check={check}
-          view={editor}
         />
       </div>
+      <p className="muted small">
+        {language === "sql" ? (
+          <>
+            One SELECT. It can call your <Link to="/functions">Python functions</Link>.
+          </>
+        ) : (
+          <>
+            <code>job</code> gets the tables of the platform and returns one table. The platform writes its rows to the
+            table that you choose below. SQL works here too: <code>t_env.sql_query("SELECT …")</code>.
+          </>
+        )}
+      </p>
       <div className="form-grid">
         <OutputSelect
           value={form.output}
           onChange={(output) => set({ output })}
           tables={tables}
-          plan={() => api.planJob(form.sql)}
+          plan={() => api.planJob(code)}
         />
         <Field label="Parallelism" hint="How many slots it uses. Start with 1">
           <input
@@ -106,7 +139,7 @@ export function JobForm({ job, start }: { job?: Job; start: VersionInput }) {
       </div>
       <ErrorBanner error={error ?? tables.error} />
       <div className="form-actions">
-        <button className="btn btn--primary" type="submit" disabled={saving || !form.sql.trim()}>
+        <button className="btn btn--primary" type="submit" disabled={saving || !code[language].trim()}>
           {saving ? "Checking with Flink…" : job ? "Save version" : "Save job"}
         </button>
         <button className="btn btn--secondary" type="button" onClick={() => navigate(-1)}>

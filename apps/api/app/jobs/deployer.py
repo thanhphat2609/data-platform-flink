@@ -14,15 +14,15 @@ from ..config import Settings
 from ..db.base import utcnow
 from ..db.models import Deployment, Job, JobVersion
 from ..flink.errors import FlinkError
-from ..flink.gateway import Gateway
 from ..flink.jobmanager import JobManager
+from ..functions.store import code_of
 from ..tables.ddl import Ddl
 from . import store
 from .alerting import alert_about
+from .engines import Engine, Engines
 from .health import wait_for_slots, wait_until_healthy, wait_until_over
-from .statements import Script, Start, script
+from .statements import Script, Start, query_of, script
 from .status import FAILED, RESTARTING, RUNNING, STOPPED, STOPPING
-from .submit import submit
 
 
 class Busy(Exception):
@@ -32,14 +32,12 @@ class Busy(Exception):
 class Deployer:
     def __init__(
         self,
-        gateway: Gateway,
-        cluster: JobManager,
+        engines: Engines,
         ddl: Ddl,
         sessions: sessionmaker[Session],
         settings: Settings,
     ) -> None:
-        self._gateway = gateway
-        self._cluster = cluster
+        self._engines = engines
         self._ddl = ddl
         self._sessions = sessions
         self._settings = settings
@@ -85,6 +83,7 @@ class Deployer:
             again = Deployment(
                 job_id=old.job_id,
                 version=old.version,
+                cluster=old.cluster,
                 started_from="where it was stopped",
                 started_by="the platform",
                 note=f"Went back to version {old.version}",
@@ -100,13 +99,14 @@ class Deployer:
     async def _start(self, deployment_id: str, start: Start) -> str:
         """Gives the problem, or an empty text when it runs."""
         flink_id = None
+        engine = self._engine_of(deployment_id)
         try:
             async with asyncio.timeout(self._settings.deploy_max_seconds):
                 parallelism, wanted = self._script(deployment_id, start)
-                await wait_for_slots(self._cluster, parallelism)
-                flink_id = await submit(self._gateway, wanted)
+                await wait_for_slots(engine.cluster, parallelism)
+                flink_id = await engine.submit(wanted)
                 self._update(deployment_id, flink_job_id=flink_id)
-                state = await wait_until_healthy(self._cluster, flink_id)
+                state = await wait_until_healthy(engine.cluster, flink_id)
         except TimeoutError:
             problem = f"Not healthy after {self._settings.deploy_max_seconds} seconds"
         except FlinkError as error:
@@ -117,7 +117,7 @@ class Deployer:
             )
             return ""
         if flink_id:
-            await self._cancel(flink_id)
+            await self._cancel(engine.cluster, flink_id)
         self._end(deployment_id, FAILED, problem)
         return problem
 
@@ -130,15 +130,16 @@ class Deployer:
             deployment = db.get_one(Deployment, deployment_id)
             flink_id, before = deployment.flink_job_id, deployment.status
         assert flink_id
+        cluster = self._engine_of(deployment_id).cluster
         self._update(deployment_id, status=STOPPING)
         if before == RESTARTING:
-            await self._cancel(flink_id)
+            await self._cancel(cluster, flink_id)
             self._end(deployment_id, STOPPED, note)
             return True
         try:
             async with asyncio.timeout(self._settings.deploy_max_seconds):
-                request = await self._cluster.start_stop(flink_id)
-                while (path := await self._cluster.stopped_at(flink_id, request)) is None:
+                request = await cluster.start_stop(flink_id)
+                while (path := await cluster.stopped_at(flink_id, request)) is None:
                     await asyncio.sleep(0.5)
         except (FlinkError, TimeoutError) as error:
             self._update(deployment_id, status=before, note=f"Could not save its state: {error or 'it took too long'}")
@@ -147,12 +148,17 @@ class Deployer:
         self._end(deployment_id, STOPPED, note)
         return True
 
-    async def _cancel(self, flink_id: str) -> None:
+    @staticmethod
+    async def _cancel(cluster: JobManager, flink_id: str) -> None:
         try:
-            await self._cluster.cancel(flink_id)
-            await wait_until_over(self._cluster, flink_id)
+            await cluster.cancel(flink_id)
+            await wait_until_over(cluster, flink_id)
         except FlinkError:
             pass  # it is already over
+
+    def _engine_of(self, deployment_id: str) -> Engine:
+        with self._sessions() as db:
+            return self._engines.of(db.get_one(Deployment, deployment_id).cluster)
 
     def _script(self, deployment_id: str, start: Start) -> tuple[int, Script]:
         """The slots it needs, and what to send to Flink."""
@@ -160,9 +166,11 @@ class Deployer:
             deployment = db.get_one(Deployment, deployment_id)
             job = db.get_one(Job, deployment.job_id)
             version = db.get_one(JobVersion, (deployment.job_id, deployment.version))
-            tables = store.tables_of(db, version.sql, version.output)
+            tables = store.tables_of(db, query_of(version), version.output)
             state_path = db.get_one(Deployment, start.state_of).state_path if start.state_of else None
-            wanted = script(job, version, deployment, tables, state_path, start.read_from, self._ddl)
+            wanted = script(
+                job, version, deployment, tables, code_of(db, version.functions), state_path, start.read_from, self._ddl
+            )
             return version.parallelism, wanted
 
     def _update(self, deployment_id: str, **values: object) -> None:

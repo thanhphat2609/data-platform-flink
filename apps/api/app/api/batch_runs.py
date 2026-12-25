@@ -13,6 +13,7 @@ from ..db.base import utcnow
 from ..db.models import BatchJob, BatchVersion, Run, TaskRun
 from ..jobs.logs import lines_of
 from ..jobs.reviews import why_not
+from ..jobs.statements import query_of_task
 from ..operations.audit import record
 from .batch_jobs import RunLine, Task, find_batch_job
 from .deps import Db, Editor, Me, Platform, must_be_theirs
@@ -115,7 +116,10 @@ async def log(run_id: str, task: str, _: Me, db: Db, platform: Platform) -> Log:
     found: TaskRun | None = store.task_runs(db, run_id).get(task)
     if found is None:
         raise HTTPException(404, "This task does not exist")
-    return Log(lines=await lines_of(platform.jobs_cluster, found.flink_job_id) if found.flink_job_id else [])
+    if not found.flink_job_id:
+        return Log(lines=[])
+    query = query_of_task(store.tasks_of(db, _find(db, run_id))[task])
+    return Log(lines=await lines_of(platform.engines.for_query(query).cluster, found.flink_job_id))
 
 
 def _of_days(job: BatchJob, first: date, last: date) -> list[tuple[datetime, datetime]]:

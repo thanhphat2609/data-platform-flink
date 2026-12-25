@@ -11,12 +11,13 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from ..config import Settings
 from ..db.base import utcnow
-from ..db.models import BatchJob, BatchVersion, Run, TaskRun
+from ..db.models import BatchJob, Run, TaskRun
 from ..flink.errors import FlinkError
-from ..flink.gateway import Gateway
-from ..flink.jobmanager import JobManager, RunningJob
+from ..flink.jobmanager import RunningJob
+from ..functions.store import code_of
+from ..jobs.engines import Engine, Engines
+from ..jobs.statements import query_of_task
 from ..jobs.store import tables_of
-from ..jobs.submit import submit
 from ..operations.alerts import raise_alert
 from ..tables.ddl import Ddl
 from . import store
@@ -30,11 +31,8 @@ _GONE_AFTER = timedelta(seconds=60)  # after a restart, a JobManager needs some 
 
 
 class BatchRunner:
-    def __init__(
-        self, gateway: Gateway, cluster: JobManager, ddl: Ddl, sessions: sessionmaker[Session], settings: Settings
-    ) -> None:
-        self._gateway = gateway
-        self._cluster = cluster
+    def __init__(self, engines: Engines, ddl: Ddl, sessions: sessionmaker[Session], settings: Settings) -> None:
+        self._engines = engines
         self._ddl = ddl
         self._sessions = sessions
         self._settings = settings
@@ -45,9 +43,10 @@ class BatchRunner:
         async with self._one_at_a_time:
             with self._sessions() as db:
                 run = db.get_one(Run, run_id)
+                wanted = store.tasks_of(db, run)
                 for task in store.task_runs(db, run_id).values():
                     if task.status == RUNNING and task.flink_job_id:
-                        await self._cluster.cancel(task.flink_job_id)
+                        await self._engine(wanted[task.name]).cluster.cancel(task.flink_job_id)
                     if task.status not in OVER:
                         _end(task, CANCELLED, f"Cancelled by {by}")
                 if run.status not in OVER:
@@ -65,16 +64,20 @@ class BatchRunner:
             db.commit()
             if not running:
                 return
-            found = await self._cluster.jobs()
+            found = _Jobs()
+            down: FlinkError | None = None
             for run_id in [run.id for run in running]:
                 try:
                     await self._advance(db, db.get_one(Run, run_id), found)
                     db.commit()
-                except FlinkError:
-                    raise
+                except FlinkError as error:  # this cluster does not answer, but the other one may
+                    down = error
+                    db.rollback()
                 except Exception:  # one run must not hold up the others
                     log.exception("Could not go on with the run %s", run_id)
                     db.rollback()
+            if down:
+                raise down
 
     def _add_due(self, db: Session) -> None:
         """Times that were missed while the server was down give one run, for the newest period."""
@@ -96,13 +99,14 @@ class BatchRunner:
                 run.status, run.started_at = RUNNING, run.started_at or utcnow()
         return list(first.values())
 
-    async def _advance(self, db: Session, run: Run, found: list[RunningJob]) -> None:
+    async def _advance(self, db: Session, run: Run, found: "_Jobs") -> None:
         job = db.get_one(BatchJob, run.job_id)
-        wanted = {task["name"]: task for task in db.get_one(BatchVersion, (run.job_id, run.version)).tasks}
+        wanted = store.tasks_of(db, run)
         tasks = store.task_runs(db, run.id)
         for task in tasks.values():
             if task.status == RUNNING:
-                await self._compare(job, task, found)
+                engine = self._engine(wanted[task.name])
+                await self._compare(job, task, engine, await found.on(engine))
         for name, task in tasks.items():
             if task.status != WAITING:
                 continue
@@ -122,7 +126,7 @@ class BatchRunner:
                 text = f"The batch job {job.name} failed in the task {failed.name}: {failed.note}"
                 raise_alert(db, job.team, text, f"/batch/{job.id}/runs/{run.id}")
 
-    async def _compare(self, job: BatchJob, task: TaskRun, found: list[RunningJob]) -> None:
+    async def _compare(self, job: BatchJob, task: TaskRun, engine: Engine, found: list[RunningJob]) -> None:
         """What the cluster says about a task that was started."""
         assert task.started_at
         mark, taken = flink_id(task), utcnow() - task.started_at
@@ -135,15 +139,17 @@ class BatchRunner:
         if there.state == "FINISHED":
             _end(task, SUCCEEDED)
         elif there.state == "FAILED":
-            self._try_again(job, task, await self._cluster.last_error(there.id))
+            self._try_again(job, task, await engine.cluster.last_error(there.id))
         elif there.state == "CANCELED":
             self._try_again(job, task, "Stopped outside of the platform")
         elif taken > timedelta(minutes=job.max_minutes):
-            await self._cluster.cancel(there.id)
+            await engine.cluster.cancel(there.id)
             self._try_again(job, task, f"Stopped after {job.max_minutes} minutes, the limit of this job")
 
     async def _start_task(self, db: Session, job: BatchJob, run: Run, task: TaskRun, wanted: dict) -> None:
-        if note := await self._no_room(db, wanted["parallelism"]):
+        query = query_of_task(wanted)
+        engine = self._engines.for_query(query)
+        if note := await self._no_room(db, engine, wanted["parallelism"]):
             task.note = note
             return
         # Saved before Flink is asked. If the server is lost now, the task is found again by its name.
@@ -152,18 +158,21 @@ class BatchRunner:
         task.started_at, task.ended_at = utcnow(), None
         db.commit()
         try:
-            tables = tables_of(db, wanted["sql"], wanted["output"])
-            task.flink_job_id = await submit(self._gateway, script(job, run, task, wanted, tables, self._ddl))
+            tables, functions = tables_of(db, query, wanted["output"]), code_of(db, query.functions)
+            task.flink_job_id = await engine.submit(script(job, run, task, wanted, tables, functions, self._ddl))
         except FlinkError as error:
             self._try_again(job, task, error.message)
 
-    async def _no_room(self, db: Session, slots: int) -> str:
+    async def _no_room(self, db: Session, engine: Engine, slots: int) -> str:
         """Why nothing can start now, or an empty text."""
         most = self._settings.batch_tasks_at_once
         if store.running_tasks(db) >= most:
             return f"Waits: {most} tasks of batch jobs run already"
-        free = (await self._cluster.overview())["slots-available"]
+        free = (await engine.cluster.overview())["slots-available"]
         return "" if free >= slots else f"Waits: it needs {slots} free slots and there are {free}"
+
+    def _engine(self, task: dict) -> Engine:
+        return self._engines.for_query(query_of_task(task))
 
     @staticmethod
     def _try_again(job: BatchJob, task: TaskRun, problem: str) -> None:
@@ -179,6 +188,18 @@ class BatchRunner:
         for follower in store.followers(db, job.id):
             if not follower.paused:
                 store.add_run(db, follower, (run.period_start, run.period_end), f"the job {job.name}")
+
+
+class _Jobs:
+    """The jobs on each cluster. Every cluster is asked at most once in one look."""
+
+    def __init__(self) -> None:
+        self._found: dict[Engine, list[RunningJob]] = {}
+
+    async def on(self, engine: Engine) -> list[RunningJob]:
+        if engine not in self._found:
+            self._found[engine] = await engine.cluster.jobs()
+        return self._found[engine]
 
 
 def _end(what: Run | TaskRun, status: str, note: str = "") -> None:

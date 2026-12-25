@@ -18,13 +18,17 @@ Every file has a small container called `node`. It does nothing but own the netw
 | 2181 | master | ZooKeeper |
 | 6123, 6124 | master | JobManager live: messages, files |
 | 6223, 6224 | master | JobManager jobs: messages, files |
+| 6323, 6324 | master | JobManager python: messages, files |
 | 8080 | master | The web app and the API |
 | 8081, 8082 | master | Flink's pages: live, jobs |
 | 8083, 8084 | master | SQL Gateway: live, jobs |
+| 8085 | master | Flink's page: python |
+| 8086 | runner | Checks and starts jobs with Python. It has an address of its own |
 | 6131, 6132 | worker | TaskManager live: messages, data |
 | 6231, 6232 | worker | TaskManager jobs: messages, data |
+| 6331, 6332 | worker | TaskManager python: messages, data |
 
-Flink has no sign-in of its own. **Whoever reaches these ports can run code on the cluster.** Locally, only the ports from 8080 to 8084 are open, and only on `127.0.0.1`. On real machines a firewall must keep all of them inside the private network (milestone 9).
+Flink has no sign-in of its own. **Whoever reaches these ports can run code on the cluster.** Locally, only the ports from 8080 to 8085 are open, and only on `127.0.0.1`. On real machines a firewall must keep all of them inside the private network (milestone 9).
 
 ## Settings
 
@@ -40,7 +44,9 @@ The Compose files hold no address, size or password. They read these settings (l
 | `STORAGE_PROPERTIES` | Flink settings to reach that storage. Holds a key: never commit a real one |
 | `CHECKPOINT_INTERVAL` | How often a job saves its state |
 | `JOBMANAGER_MEMORY`, `TASKMANAGER_MEMORY`, `TASKMANAGER_CPUS` | Limits of each process |
-| `SLOTS_LIVE`, `SLOTS_JOBS` | How many tasks run at once on each worker |
+| `SLOTS_LIVE`, `SLOTS_JOBS`, `SLOTS_PYTHON` | How many tasks run at once on each worker |
+| `PYTHON_TASKMANAGER_LIMIT` | Memory of the TaskManager for Python: `TASKMANAGER_MEMORY`, and about 250 MB for each function that runs at once |
+| `RUNNER_IMAGE`, `RUNNER_MEMORY` | The runner. Its image is built from `FLINK_IMAGE` |
 | `KAFKA_BOOTSTRAP` | Where the API finds Kafka |
 | `DATABASE_PASSWORD` | Password of the platform's own Postgres |
 | `SECRET_KEY` | Encrypts the passwords of connections. At least 32 characters. Keep a copy: without it they are lost |
@@ -57,6 +63,7 @@ The Compose files hold no address, size or password. They read these settings (l
 | Flink | 2.2.2, Java 17 | The Kafka connector and Iceberg both support it |
 | Kafka connector | 5.1.0-2.2 | Made for Flink 2.2; checked by checksum in the build |
 | JDBC connector | 4.1.0-2.2 | Reads MySQL (driver 9.7.0) and SQL Server (driver 13.6.3) |
+| Python, PyFlink | 3.12, 2.2.2 | For Intel and AMD processors only. Docker translates it on others, slowly |
 | ZooKeeper | 3.9.7 | |
 | PostgreSQL | 16 | Holds everything the platform knows |
 | Kafka | 4.1.1 | Local only |

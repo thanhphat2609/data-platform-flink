@@ -7,7 +7,7 @@
 .job-form .banner {
   margin: 0;
 }
-.job-form__sql {
+.job-form__code {
   height: 260px;
   overflow: hidden;
   border: 1px solid var(--color-border);
@@ -118,7 +118,7 @@
   padding: var(--space-xs) var(--space-md);
   border-bottom: 1px solid var(--color-border);
 }
-.versions__sql pre,
+.versions__code pre,
 .job-log {
   margin: 0;
   padding: var(--space-md);

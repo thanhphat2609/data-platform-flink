@@ -92,8 +92,12 @@ export interface HistoryItem {
 
 export type JobStatus = "starting" | "running" | "restarting" | "stopping" | "stopped" | "finished" | "failed";
 
-export interface VersionInput {
+/** SQL or Python: one of the two is empty. */
+export interface Code {
   sql: string;
+  python: string;
+}
+export interface VersionInput extends Code {
   output: string;
   parallelism: number;
   forget_after_days: number;
@@ -105,12 +109,14 @@ export interface JobInput extends VersionInput {
 }
 export interface JobVersion extends VersionInput, Reviewed {
   number: number;
+  functions: Record<string, number>; // the Python functions that it calls, with their versions
   created_by: string;
   created_at: string;
 }
 export interface Deployment {
   id: string;
   version: number;
+  cluster: "jobs" | "python";
   status: JobStatus;
   note: string;
   started_from: string;
@@ -142,6 +148,32 @@ export interface DeployInput {
 export interface Plan {
   columns: Column[];
   updates: boolean;
+}
+
+export interface FunctionInput {
+  description: string;
+  code: string;
+}
+export interface FunctionVersion {
+  number: number;
+  code: string;
+  created_by: string;
+  created_at: string;
+}
+export interface FunctionLine extends Owned {
+  name: string;
+  description: string;
+  created_by: string;
+  newest_version: FunctionVersion;
+}
+export interface PythonFunction extends FunctionLine {
+  versions: FunctionVersion[];
+  used_by: string[]; // names of jobs
+}
+export interface Tried {
+  rows: unknown[];
+  printed: string;
+  problem: Problem | null;
 }
 
 export interface ConnectionInput {

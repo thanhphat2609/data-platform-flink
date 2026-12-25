@@ -12,7 +12,14 @@ export function JobFormPage() {
   const fromWorksheet = (useLocation().state as { sql?: string } | null)?.sql ?? "";
   const [load] = useState(() => () => (id ? api.job(id) : Promise.resolve(null)));
   const { data: job, error, reload } = useLoad(load);
-  const empty: VersionInput = { sql: fromWorksheet, output: "", parallelism: 1, forget_after_days: 0, note: "" };
+  const empty: VersionInput = {
+    sql: fromWorksheet,
+    python: "",
+    output: "",
+    parallelism: 1,
+    forget_after_days: 0,
+    note: "",
+  };
   return (
     <>
       <Link className="back" to={id ? `/jobs/${id}` : "/jobs"}>

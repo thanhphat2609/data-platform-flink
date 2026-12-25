@@ -1,11 +1,29 @@
-"""From a version of a job to the statements and settings that start it on Flink."""
+"""From a version of a job to what is sent to Flink to start it."""
 
 from dataclasses import dataclass, field
+from typing import Any
 
 from ..db.models import Deployment, Job, JobVersion, StreamTable
 from ..tables.ddl import Ddl, ReadFrom
 
 BATCH = {"execution.runtime-mode": "batch"}
+
+# The clusters that run jobs.
+JOBS = "jobs"
+PYTHON = "python"
+
+
+@dataclass(frozen=True)
+class Query:
+    """What a job computes: one SELECT, or Python with a function job(t_env) that returns a table."""
+
+    sql: str
+    python: str = ""
+    functions: dict[str, int] = field(default_factory=dict)  # the versions of the Python functions that it calls
+
+    @property
+    def cluster(self) -> str:
+        return PYTHON if self.python or self.functions else JOBS
 
 
 @dataclass(frozen=True)
@@ -18,9 +36,23 @@ class Start:
 
 @dataclass(frozen=True)
 class Script:
+    """Everything that Flink needs."""
+
     settings: dict[str, str]
-    tables: list[str] = field(default_factory=list)
-    insert: str = ""
+    tables: list[str]  # CREATE TABLE statements
+    sql: str
+    python: str
+    functions: dict[str, str]  # the code of each function
+    output: str
+
+
+def query_of(version: JobVersion) -> Query:
+    return Query(version.sql, version.python, version.functions)
+
+
+def query_of_task(task: dict[str, Any]) -> Query:
+    """Of a task of a batch job."""
+    return Query(task["sql"], functions=task["functions"])
 
 
 def flink_name(job: Job, deployment: Deployment) -> str:
@@ -28,16 +60,12 @@ def flink_name(job: Job, deployment: Deployment) -> str:
     return f"{job.name} v{deployment.version} [{deployment.id}]"
 
 
-def insert(sql: str, output: str) -> str:
-    """The SQL stays on lines of its own, so that Flink's line numbers are the user's, plus one."""
-    return f"INSERT INTO `{output}`\n{sql}"
-
-
 def script(
     job: Job,
     version: JobVersion,
     deployment: Deployment,
     tables: list[StreamTable],
+    functions: dict[str, str],
     state_path: str | None,
     read_from: ReadFrom,
     ddl: Ddl,
@@ -54,5 +82,8 @@ def script(
     return Script(
         settings=settings,
         tables=[ddl.create(table, read_from, f"data-platform-flink-{job.id}") for table in tables],
-        insert=insert(version.sql, version.output),
+        sql=version.sql,
+        python=version.python,
+        functions=functions,
+        output=version.output,
     )

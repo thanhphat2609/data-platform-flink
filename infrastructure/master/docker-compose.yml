@@ -1,4 +1,5 @@
-# The master machine. It runs no user code: that happens on the workers.
+# The master machine. The queries and jobs of users run on the workers. Only "python-runner" runs code of users here,
+# for a moment, to check and start it.
 #
 # "node" owns the network, and the other services share it. So they have one address, MASTER_HOST, and a port each,
 # as on a real machine.
@@ -120,6 +121,50 @@ services:
       <<: *healthcheck
       test: ["CMD", "curl", "-fsS", "http://localhost:8084/v1/info"]
 
+  # ---- Cluster "python": jobs that use the Python of users ----
+
+  jobmanager-python:
+    <<: *flink
+    command: jobmanager
+    mem_limit: ${JOBMANAGER_MEMORY}
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.memory.process.size: ${JOBMANAGER_MEMORY}
+        jobmanager.rpc.address: ${MASTER_HOST}
+        high-availability.jobmanager.port: 6323
+        blob.server.port: 6324
+        rest.port: 8085
+        high-availability.zookeeper.quorum: ${MASTER_HOST}:2181
+        high-availability.cluster-id: /python
+        high-availability.storageDir: ${STATE_URI}/python/ha
+        execution.checkpointing.dir: ${STATE_URI}/python/checkpoints
+        execution.checkpointing.savepoint-dir: ${STATE_URI}/python/savepoints
+        ${STORAGE_PROPERTIES}
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8085/overview"]
+
+  # Plans, checks and starts those jobs. It runs the code of users, so it does not share the network of "node", where
+  # it would reach the database, and it has no more rights and memory than it needs.
+  python-runner:
+    image: ${RUNNER_IMAGE}
+    restart: unless-stopped
+    networks: [platform]
+    init: true
+    user: flink
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${RUNNER_MEMORY}
+    pids_limit: 1000
+    environment:
+      RUNNER_JOBMANAGER: ${MASTER_HOST}:8085
+      FLINK_PROPERTIES: |
+        high-availability.type: NONE
+        execution.checkpointing.interval: ${CHECKPOINT_INTERVAL}
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8086/health"]
+
   # ---- The platform: web app, API and its database ----
 
   database:
@@ -170,6 +215,8 @@ services:
       DPF_LIVE_JOBMANAGER: http://127.0.0.1:8081
       DPF_JOBS_GATEWAY: http://127.0.0.1:8084
       DPF_JOBS_JOBMANAGER: http://127.0.0.1:8082
+      DPF_PYTHON_JOBMANAGER: http://127.0.0.1:8085
+      DPF_PYTHON_RUNNER: http://python-runner:8086
       DPF_ADMIN_EMAIL: ${ADMIN_EMAIL}
       DPF_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       DPF_COOKIE_SECURE: ${COOKIE_SECURE}

@@ -14,6 +14,7 @@ import { BatchJobPage } from "./pages/batch/BatchJobPage";
 import { BatchJobsPage } from "./pages/batch/BatchJobsPage";
 import { RunPage } from "./pages/batch/RunPage";
 import { ConnectionsPage } from "./pages/connections/ConnectionsPage";
+import { FunctionsPage } from "./pages/functions/FunctionsPage";
 import { JobPage } from "./pages/jobs/JobPage";
 import { JobsPage } from "./pages/jobs/JobsPage";
 import { TableFormPage } from "./pages/tables/TableFormPage";
@@ -23,6 +24,9 @@ import { TablesPage } from "./pages/tables/TablesPage";
 const JobFormPage = lazy(() => import("./pages/jobs/JobFormPage").then((module) => ({ default: module.JobFormPage })));
 const BatchJobFormPage = lazy(() =>
   import("./pages/batch/BatchJobFormPage").then((module) => ({ default: module.BatchJobFormPage })),
+);
+const FunctionFormPage = lazy(() =>
+  import("./pages/functions/FunctionFormPage").then((module) => ({ default: module.FunctionFormPage })),
 );
 const WorksheetsPage = lazy(() =>
   import("./pages/worksheets/WorksheetsPage").then((module) => ({ default: module.WorksheetsPage })),
@@ -58,6 +62,9 @@ function Shell() {
               <Route path="/batch/:id" element={<BatchJobPage />} />
               <Route path="/batch/:id/edit" element={<BatchJobFormPage />} />
               <Route path="/batch/:job/runs/:id" element={<RunPage />} />
+              <Route path="/functions" element={<FunctionsPage />} />
+              <Route path="/functions/new" element={<FunctionFormPage />} />
+              <Route path="/functions/:name" element={<FunctionFormPage />} />
               <Route path="/connections" element={<ConnectionsPage />} />
               <Route path="/operations" element={<OperationsPage />} />
               <Route path="/reviews" element={<ReviewsPage />} />

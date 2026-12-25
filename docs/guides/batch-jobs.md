@@ -53,6 +53,7 @@ A job that starts after another one gets the period of that job. A job without a
 ## Data that a task can read
 
 - **Kafka topics**, from the oldest message that is still there to the newest one at the start of the task. Kafka deletes old messages, so past days work only as far back as it keeps them.
+- **[Python functions](python.md)** work in the SQL of a task.
 - **Tables of MySQL and SQL Server**: see [Connections](connections.md).
 - Not Kafka tables with a key: Flink cannot read those in a batch job.
 

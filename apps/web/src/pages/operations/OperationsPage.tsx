@@ -16,6 +16,7 @@ export function OperationsPage() {
       <div className="clusters">
         <ClusterCard name="Live cluster" use="Queries in worksheets" load={api.liveCluster} />
         <ClusterCard name="Jobs cluster" use="Streaming and batch jobs" load={api.jobsCluster} />
+        <ClusterCard name="Python cluster" use="Jobs with Python in them" load={api.pythonCluster} />
       </div>
       <ErrorBanner error={trouble.error ?? alerts.error} />
       <h2>Needs attention</h2>

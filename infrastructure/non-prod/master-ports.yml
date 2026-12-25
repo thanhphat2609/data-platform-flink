@@ -7,3 +7,4 @@ services:
       - "127.0.0.1:8082:8082" # Flink UI, jobs
       - "127.0.0.1:8083:8083" # SQL Gateway, live
       - "127.0.0.1:8084:8084" # SQL Gateway, jobs
+      - "127.0.0.1:8085:8085" # Flink UI, python

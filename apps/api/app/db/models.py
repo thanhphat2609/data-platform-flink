@@ -1,4 +1,4 @@
-"""What the platform remembers: people, tables, worksheets, jobs. See operations.py for the rest."""
+"""What the platform remembers: people, tables, worksheets, jobs. See functions.py and operations.py for the rest."""
 
 from datetime import datetime
 from typing import Any
@@ -109,7 +109,9 @@ class JobVersion(Base):
     __tablename__ = "job_versions"
     job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), primary_key=True)
     number: Mapped[int] = mapped_column(primary_key=True)
-    sql: Mapped[str]
+    sql: Mapped[str]  # this, or `python`; the other one is empty
+    python: Mapped[str] = mapped_column(default="")
+    functions: Mapped[dict[str, int]] = mapped_column(JSON, default=dict)  # the versions of those that it calls
     output: Mapped[str]  # the name of a StreamTable
     parallelism: Mapped[int]
     forget_after_days: Mapped[int]  # state of a key that is not seen for so long is dropped; 0 is never
@@ -128,6 +130,7 @@ class Deployment(Base):
     id: Mapped[str] = mapped_column(primary_key=True, default=new_id)
     job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), index=True)
     version: Mapped[int]
+    cluster: Mapped[str] = mapped_column(default="jobs")  # see jobs/engines.py
     status: Mapped[str] = mapped_column(default="starting")  # see jobs/status.py
     note: Mapped[str] = mapped_column(default="")
     started_from: Mapped[str]  # in words, such as "the oldest message"

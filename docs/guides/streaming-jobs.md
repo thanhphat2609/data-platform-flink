@@ -15,6 +15,8 @@ A job is a query that always runs. It reads from Kafka, and writes its results i
 | Parallelism | How many slots the job uses. Start with 1. Use more when it cannot keep up |
 | Forget a key not seen for | The job remembers something for each key. Without a limit this grows for ever when keys are always new, such as order numbers |
 
+Where SQL is not enough, call a [Python function](python.md), or write the whole job in Python.
+
 ## Change it
 
 **Edit** makes a new version. The old ones stay. **Deploy** then:

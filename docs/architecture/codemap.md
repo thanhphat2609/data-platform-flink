@@ -7,6 +7,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | Place | What it is |
 |---|---|
 | `apps/api/` | the API |
+| `apps/runner/` | checks and starts jobs with Python in them |
 | `apps/web/` | the web app |
 | `infrastructure/` | the Flink image, the master, the worker, and the local cluster |
 | `tests/` | tests against a running cluster |
@@ -30,12 +31,14 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/app/services.py` | Builds everything the server needs, once |
 | `apps/api/app/loop.py` | Work that is done again and again while the server runs |
 | `apps/api/app/api/deps.py` | Who is asking and what they may do, the database, and the guard against other sites |
+| `apps/api/app/api/code.py` | What people write, SQL or Python, and what Flink says about it |
 | `apps/api/app/api/auth.py` | Sign in and out, change the own password |
 | `apps/api/app/api/tables.py` | Tables, topics, and the preview of a topic |
 | `apps/api/app/api/worksheets.py` | A person's worksheets |
 | `apps/api/app/api/queries.py` | Live queries: check, run, read, stop, history |
 | `apps/api/app/api/jobs.py` | Jobs and their versions |
 | `apps/api/app/api/job_actions.py` | Deploy, stop, log |
+| `apps/api/app/api/functions.py` | Python functions: make, change, try |
 | `apps/api/app/api/cluster.py` | Workers and free slots of each cluster |
 | `apps/api/app/api/connections.py` | Connections to databases, and what is in them |
 | `apps/api/app/api/batch_jobs.py` | Batch jobs: make, change, pause, start, check |
@@ -48,11 +51,13 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/app/db/base.py` | What all tables of the platform's own database share |
 | `apps/api/app/db/models.py` | People, tables, worksheets, jobs and runs |
 | `apps/api/app/db/operations.py` | Audit log, alerts, samples of jobs, unused state |
+| `apps/api/app/db/functions.py` | Python functions and their versions |
 | `apps/api/app/db/session.py` | The connection and the migrations |
 | `apps/api/app/flink/gateway.py` | Client of the SQL Gateway: sessions, statements, results page by page |
 | `apps/api/app/flink/errors.py` | Finds the useful sentence, the line and the column in Flink's errors |
 | `apps/api/app/flink/statements.py` | Allows one `SELECT` only; finds the names in a query |
 | `apps/api/app/flink/jobmanager.py` | Client of the JobManager: jobs, saved state, stop, errors, logs |
+| `apps/api/app/flink/runner.py` | Client of the runner |
 | `apps/api/app/flink/metrics.py` | From Flink's metrics to the four numbers of a job |
 | `apps/api/app/jobs/deployer.py` | Deploys, replaces, stops; goes back when a version is not healthy |
 | `apps/api/app/jobs/health.py` | Waits for free slots, for a healthy job, for its end |
@@ -63,9 +68,10 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/app/jobs/status.py` | The words for how a deployment is doing |
 | `apps/api/app/jobs/statements.py` | From a version to the statements and settings for Flink |
 | `apps/api/app/jobs/plan.py` | Columns of a query, and whether it fits its table |
+| `apps/api/app/jobs/engines.py` | The two ways to start a job: the SQL Gateway, or the runner |
+| `apps/api/app/functions/store.py` | Versions of functions; which ones a query calls |
 | `apps/api/app/jobs/store.py` | Reads and writes jobs, versions and deployments |
 | `apps/api/app/jobs/logs.py` | The log lines of one job |
-| `apps/api/app/jobs/submit.py` | Gives one statement to the jobs cluster |
 | `apps/api/app/queries/runner.py` | Runs live queries with their limits, and keeps the rows |
 | `apps/api/app/queries/changelog.py` | Turns Flink's changes into the rows as they are now |
 | `apps/api/app/tables/ddl.py` | From a saved table to `CREATE TABLE` |
@@ -94,9 +100,11 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/migrations/versions/0002_streaming_jobs.py` | Jobs, versions, deployments, tables with a key |
 | `apps/api/migrations/versions/0003_batch_jobs.py` | Connections, batch jobs, runs |
 | `apps/api/migrations/versions/0004_operations.py` | Roles, teams, reviews, audit log, alerts, samples |
+| `apps/api/migrations/versions/0005_python.py` | Functions; Python in jobs; the cluster of a deployment |
 | `apps/api/tests/conftest.py` | The server with a real Postgres and a stand-in for Flink |
 | `apps/api/tests/fake_gateway.py` | The stand-in for the SQL Gateway |
 | `apps/api/tests/fake_cluster.py` | The stand-in for the JobManager |
+| `apps/api/tests/fake_runner.py` | The stand-in for the runner |
 | `apps/api/tests/test_auth.py` | Sign-in; every route needs a person |
 | `apps/api/tests/test_changelog.py` | Changed and deleted rows |
 | `apps/api/tests/test_ddl.py` | `CREATE TABLE`, and types that try to break out of it |
@@ -114,6 +122,19 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/tests/test_roles.py` | Every route with every role; teams; people; passwords |
 | `apps/api/tests/test_reviews.py` | What waits cannot run |
 | `apps/api/tests/test_operations.py` | Audit log, alerts, numbers, old state |
+| `apps/api/tests/test_python.py` | Functions and their versions, jobs in Python, moving between clusters |
+
+## The runner
+
+| File | What it does |
+|---|---|
+| `apps/runner/Dockerfile` | Its image, built from the Flink image |
+| `apps/runner/.dockerignore` | What the image does not need |
+| `apps/runner/server.py` | Takes work over HTTP; one process for each piece, with a time limit |
+| `apps/runner/launch.py` | That process: reads the question, writes the answer |
+| `apps/runner/user_code.py` | Loads the Python of users, tries functions, finds the line of a mistake |
+| `apps/runner/flink.py` | With PyFlink: checks functions, plans, checks and starts jobs |
+| `apps/runner/tests/test_runner.py` | Right values, mistakes, code that never ends |
 
 ## The web app
 
@@ -151,7 +172,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/src/components/Dialog.tsx` | A dialog that keeps the focus inside |
 | `apps/web/src/components/ConfirmDelete.tsx` | Asks before something is deleted |
 | `apps/web/src/components/ErrorBoundary.tsx` | Keeps the menu when a page fails |
-| `apps/web/src/components/SqlEditor.tsx` | The SQL editor: names while typing, mistakes underlined |
+| `apps/web/src/components/CodeEditor.tsx` | The editor for SQL and Python: names while typing, mistakes underlined |
 | `apps/web/src/components/editorTheme.ts` | The look of the editor |
 | `apps/web/src/components/PasswordDialog.tsx` | Changes the own password |
 | `apps/web/src/components/ReviewState.tsx` | Why a version may not run yet |
@@ -163,7 +184,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/src/pages/jobs/JobsPage.tsx` | The list of jobs |
 | `apps/web/src/pages/jobs/JobPage.tsx` | One job: how it is doing, and its buttons |
 | `apps/web/src/pages/jobs/JobFacts.tsx` | Version, start, output, saved state in one row |
-| `apps/web/src/pages/jobs/Versions.tsx` | The versions with their SQL |
+| `apps/web/src/pages/jobs/Versions.tsx` | The versions with their code |
 | `apps/web/src/pages/jobs/Deployments.tsx` | Every time the job was started |
 | `apps/web/src/pages/jobs/JobLog.tsx` | The log |
 | `apps/web/src/pages/jobs/Metrics.tsx` | The charts of a job |
@@ -173,6 +194,12 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/src/pages/jobs/NewOutput.tsx` | Makes a table for the results of a query |
 | `apps/web/src/pages/jobs/useJob.ts` | One job, asked for again and again |
 | `apps/web/src/pages/jobs/OutputSelect.tsx` | Chooses the table for the results |
+| `apps/web/src/pages/functions/FunctionsPage.tsx` | The list of Python functions |
+| `apps/web/src/pages/functions/FunctionFormPage.tsx` | The page to write or change one |
+| `apps/web/src/pages/functions/FunctionForm.tsx` | Its form |
+| `apps/web/src/pages/functions/TryPanel.tsx` | Calls it with some values |
+| `apps/web/src/pages/functions/FunctionVersions.tsx` | Its older versions |
+| `apps/web/src/pages/functions/useNames.ts` | The names that the SQL of a job can use |
 | `apps/web/src/pages/tables/KeyPicker.tsx` | Chooses the key columns |
 | `apps/web/src/pages/tables/TablesPage.tsx` | The list of tables |
 | `apps/web/src/pages/tables/TableFormPage.tsx` | The page to add or change a table |
@@ -228,12 +255,14 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/src/styles/batch.css` | The batch pages |
 | `apps/web/src/styles/charts.css` | Charts |
 | `apps/web/src/styles/operations.css` | Operations, reviews, audit log |
+| `apps/web/src/styles/functions.css` | The page of a function |
 | `apps/web/e2e/setup.ts` | Signs in, and starts with an empty platform |
 | `apps/web/e2e/helpers.ts` | What several browser tests need |
 | `apps/web/e2e/sign-in.spec.ts` | Sign in and out |
 | `apps/web/e2e/tables.spec.ts` | Add, change and delete a table |
 | `apps/web/e2e/worksheets.spec.ts` | Run, stop, limits, mistakes, saving |
 | `apps/web/e2e/jobs.spec.ts` | From a worksheet to a job that is changed and goes back by itself |
+| `apps/web/e2e/python.spec.ts` | A function in a job, and a whole job in Python |
 | `apps/web/e2e/layout.spec.ts` | Phone width, dialogs with the keyboard |
 | `apps/web/e2e/screenshots.spec.ts` | Takes the pictures of the docs |
 | `apps/web/e2e/connections.spec.ts` | Connect a database and query it |
@@ -245,9 +274,10 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | File | What it does |
 |---|---|
 | `infrastructure/README.md` | What each folder is for |
-| `infrastructure/flink/Dockerfile` | One image for every Flink process: Flink, the connectors for Kafka, MySQL and SQL Server, S3 and Azure storage |
+| `infrastructure/flink/Dockerfile` | One image for every Flink process: Flink, the connectors for Kafka, MySQL and SQL Server, S3 and Azure storage, Python |
+| `infrastructure/flink/requirements.txt` | The Python packages in it, with checksums |
 | `infrastructure/flink/shared.yaml` | Flink settings that are the same everywhere |
-| `infrastructure/master/docker-compose.yml` | The master: ZooKeeper, a JobManager and SQL Gateway for each cluster, the web app, the API, Postgres and its backups |
+| `infrastructure/master/docker-compose.yml` | The master: ZooKeeper, a JobManager for each cluster, the SQL Gateways, the runner for Python, the web app, the API, Postgres and its backups |
 | `infrastructure/master/backup.sh` | Backs up the platform's database every day, and puts a backup back |
 | `infrastructure/worker/docker-compose.yml` | A worker: a TaskManager for each cluster |
 
@@ -268,7 +298,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 
 | File | What it does |
 |---|---|
-| `tests/cluster/conftest.py` | The two clusters, two healthy workers before each test, a streaming job with state |
+| `tests/cluster/conftest.py` | The three clusters, two healthy workers before each test, a streaming job with state |
 | `tests/cluster/flink.py` | A small client for the JobManager and the SQL Gateway |
 | `tests/cluster/http.py` | JSON over HTTP, and "wait until" |
 | `tests/cluster/machines.py` | Start, stop and kill the local machines |

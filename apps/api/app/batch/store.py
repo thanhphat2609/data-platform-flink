@@ -45,6 +45,11 @@ def runs(db: Session, job_id: str, limit: int = 100) -> list[Run]:
     return list(db.scalars(mine.limit(limit)))
 
 
+def tasks_of(db: Session, run: Run) -> dict[str, dict[str, Any]]:
+    """What each task does, by its name."""
+    return {task["name"]: task for task in db.get_one(BatchVersion, (run.job_id, run.version)).tasks}
+
+
 def task_runs(db: Session, run_id: str) -> dict[str, TaskRun]:
     """By the name of the task."""
     return {task.name: task for task in db.scalars(select(TaskRun).where(TaskRun.run_id == run_id))}

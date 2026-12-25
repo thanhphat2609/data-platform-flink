@@ -23,7 +23,7 @@ export async function openWorksheet(page: Page, name: string, sql: string) {
   await expect(editor(page)).toBeVisible();
 }
 
-export const editor = (page: Page) => page.getByRole("textbox", { name: /^SQL of/ });
+export const editor = (page: Page) => page.getByRole("textbox", { name: /^(SQL|Python) of/ });
 export const rows = (page: Page) => page.getByRole("region", { name: "Rows" }).locator("tbody tr");
 export const run = (page: Page) => page.getByRole("button", { name: "Run", exact: true });
 export const stop = (page: Page) => page.getByRole("button", { name: "Stop", exact: true });

@@ -5,13 +5,14 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from ..db.models import BatchJob, Run, StreamTable, TaskRun
-from ..jobs.statements import BATCH, Script, insert
+from ..flink.statements import NotAllowed
+from ..jobs.statements import BATCH, Script
 from ..tables.ddl import Ddl
 
 _VALUE = re.compile(r"\{\{\s*(\w*)\s*\}\}")
 
 
-class WrongTasks(ValueError):
+class WrongTasks(NotAllowed):
     pass
 
 
@@ -50,7 +51,9 @@ def flink_id(task: TaskRun) -> str:
     return f"[{task.id}-{task.attempt}]"
 
 
-def script(job: BatchJob, run: Run, task: TaskRun, wanted: dict, tables: list[StreamTable], ddl: Ddl) -> Script:
+def script(
+    job: BatchJob, run: Run, task: TaskRun, wanted: dict, tables: list[StreamTable], functions: dict[str, str], ddl: Ddl
+) -> Script:
     return Script(
         settings={
             **BATCH,
@@ -60,5 +63,8 @@ def script(job: BatchJob, run: Run, task: TaskRun, wanted: dict, tables: list[St
             "restart-strategy.type": "none",  # the platform tries again itself, and shows each time
         },
         tables=[ddl.create(table, batch=True) for table in tables],
-        insert=insert(fill(wanted["sql"], run.period_start, run.period_end, job.time_zone), wanted["output"]),
+        sql=fill(wanted["sql"], run.period_start, run.period_end, job.time_zone),
+        python="",
+        functions=functions,
+        output=wanted["output"],
     )
