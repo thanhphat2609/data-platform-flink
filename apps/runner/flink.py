@@ -12,6 +12,7 @@ from pyflink.util.java_utils import to_jarray
 # The JobManager of the Python cluster. Only "submit" talks to it.
 HOST, _, PORT = os.environ.get("RUNNER_JOBMANAGER", "127.0.0.1:8085").rpartition(":")
 NOWHERE = "nowhere.invalid"
+RESULTS = "JobResults"  # no table can have this name: they have small letters only
 
 
 def check_function(asked: dict) -> dict:
@@ -59,15 +60,20 @@ def plan(asked: dict) -> dict:
 def check(asked: dict) -> dict:
     """Does it run, and do its columns fit the table it writes to?"""
     t_env = _ready(asked, start=False)
-    statements = t_env.create_statement_set()
-    statements.add_insert(asked["output"], _result(t_env, asked))
-    statements.explain()
+    t_env.explain_sql(_insert(t_env, asked))
     return {}
 
 
 def submit(asked: dict) -> dict:
-    client = _result(_ready(asked, start=True), asked).execute_insert(asked["output"]).get_job_client()
-    return {"job_id": str(client.get_job_id())}
+    t_env = _ready(asked, start=True)
+    return {"job_id": str(t_env.execute_sql(_insert(t_env, asked)).get_job_client().get_job_id())}
+
+
+def _insert(t_env: StreamTableEnvironment, asked: dict) -> str:
+    """Into the columns that the table had when the job was saved, if they are known."""
+    t_env.create_temporary_view(RESULTS, _result(t_env, asked))
+    columns = f" ({', '.join(f'`{name}`' for name in asked['output_columns'])})" if asked["output_columns"] else ""
+    return f"INSERT INTO `{asked['output']}`{columns} SELECT * FROM {RESULTS}"
 
 
 def _environment(settings: dict[str, str], start: bool) -> StreamTableEnvironment:

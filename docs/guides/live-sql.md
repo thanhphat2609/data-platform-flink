@@ -62,4 +62,4 @@ A table is made once and then used by every worksheet and job. Press **+** next 
 - Each running query uses a slot of the **live** cluster, never one of the jobs cluster. The worksheet shows how many are free. Too few? Add a worker.
 - Live queries have names on Flink's page (http://localhost:8081): `live query` and the id of the query.
 - A partition that is quiet for 5 seconds does not hold back time windows.
-- Everybody who signs in can change every table. Roles come with milestone 4.
+- Who may change a table: [people, teams and reviews](teams.md).

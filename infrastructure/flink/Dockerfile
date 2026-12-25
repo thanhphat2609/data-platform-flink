@@ -44,6 +44,40 @@ ADD --chown=flink:flink --chmod=644 \
   ${MAVEN_MIRROR}/io/openlineage/openlineage-sql-java/1.32.0/openlineage-sql-java-1.32.0.jar \
   /opt/flink/lib/
 
+# Iceberg tables: the connector, what it needs to reach S3 and Azure, and the two parts of Hadoop that it does not
+# start without.
+ADD --chown=flink:flink --chmod=644 \
+  --checksum=sha256:c79bbee8792b1115c321e4be99fab3fb36db0bf8fa2bba24b481e6da14416de3 \
+  ${MAVEN_MIRROR}/org/apache/iceberg/iceberg-flink-runtime-2.2/1.12.0/iceberg-flink-runtime-2.2-1.12.0.jar \
+  /opt/flink/lib/
+ADD --chown=flink:flink --chmod=644 \
+  --checksum=sha256:dd7e49ffa4ac9b215bed846581991259e3aec9bb2fa08d6cec029c46cd66d957 \
+  ${MAVEN_MIRROR}/org/apache/iceberg/iceberg-aws-bundle/1.12.0/iceberg-aws-bundle-1.12.0.jar \
+  /opt/flink/lib/
+ADD --chown=flink:flink --chmod=644 \
+  --checksum=sha256:2a1292015a69e6822da4b02870c0f497214bdc25db25df57f378082b91d78d98 \
+  ${MAVEN_MIRROR}/org/apache/iceberg/iceberg-azure-bundle/1.12.0/iceberg-azure-bundle-1.12.0.jar \
+  /opt/flink/lib/
+ADD --chown=flink:flink --chmod=644 \
+  --checksum=sha256:607c0299f4df33013bd0a0f37c8cf255c635bbaddd247b8fec68c210cc17d19f \
+  ${MAVEN_MIRROR}/org/apache/hadoop/hadoop-client-api/3.4.2/hadoop-client-api-3.4.2.jar \
+  /opt/flink/lib/
+ADD --chown=flink:flink --chmod=644 \
+  --checksum=sha256:18d071c7f72f8a946677b398a57af9c7afa2dd41a81023c310f99373fec200b3 \
+  ${MAVEN_MIRROR}/org/apache/hadoop/hadoop-client-runtime/3.4.2/hadoop-client-runtime-3.4.2.jar \
+  /opt/flink/lib/
+
+ARG CDC_CONNECTOR=org/apache/flink/flink-sql-connector
+# To follow every change of a table in MySQL or SQL Server.
+ADD --chown=flink:flink --chmod=644 \
+  --checksum=sha256:46294021de27e5042c165e9f299f94568afdf55418dfccfcd48821b24008f962 \
+  ${MAVEN_MIRROR}/${CDC_CONNECTOR}-mysql-cdc/3.7.0-2.2/flink-sql-connector-mysql-cdc-3.7.0-2.2.jar \
+  /opt/flink/lib/
+ADD --chown=flink:flink --chmod=644 \
+  --checksum=sha256:fc6de4798de9f06f68ebc0e958ad337bdcc2e87bf5dd342131ab034b621df616 \
+  ${MAVEN_MIRROR}/${CDC_CONNECTOR}-sqlserver-cdc/3.7.0-2.2/flink-sql-connector-sqlserver-cdc-3.7.0-2.2.jar \
+  /opt/flink/lib/
+
 # Every log line names its job, so that the platform can show the log of one job. Files stay small to read.
 RUN sed -i -e 's/%-5p %-60c %x/%-5p [%X{flink-job-id}] %-60c/' -e 's/size.size=100MB/size.size=10MB/' \
     conf/log4j-console.properties; \

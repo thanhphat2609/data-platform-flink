@@ -1,4 +1,5 @@
-"""What the platform remembers: people, tables, worksheets, jobs. See functions.py and operations.py for the rest."""
+"""What the platform remembers: people, tables, worksheets, jobs. For the rest, see functions.py, ingestion.py and
+operations.py."""
 
 from datetime import datetime
 from typing import Any
@@ -42,18 +43,20 @@ class Connection(Base):
     username: Mapped[str]
     password: Mapped[str]  # locked, see connections/secrets.py
     tls: Mapped[str]  # "verify" checks the certificate, "trust" takes any
+    follow: Mapped[bool]  # streaming jobs follow the changes of its tables, instead of reading them once
     created_by: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
 class StreamTable(Base):
-    """A Kafka topic, or a table in a database, with names and types for its fields, so that SQL can read it."""
+    """A Kafka topic, or a table of a database or the lake, with names and types for its fields, for SQL."""
 
     __tablename__ = "stream_tables"
     id: Mapped[str] = mapped_column(primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(unique=True)
     description: Mapped[str] = mapped_column(default="")
-    topic: Mapped[str | None]  # this, or the next two
+    lake: Mapped[bool] = mapped_column(default=False)  # this, or the next one, or the next two
+    topic: Mapped[str | None]
     connection_id: Mapped[str | None] = mapped_column(ForeignKey("connections.id"))
     database_table: Mapped[str | None]
     columns: Mapped[list[dict[str, str]]] = mapped_column(JSON)  # [{"name": ..., "type": ...}]
@@ -113,6 +116,7 @@ class JobVersion(Base):
     python: Mapped[str] = mapped_column(default="")
     functions: Mapped[dict[str, int]] = mapped_column(JSON, default=dict)  # the versions of those that it calls
     output: Mapped[str]  # the name of a StreamTable
+    output_columns: Mapped[list[str]] = mapped_column(JSON, default=list)  # the ones it had then
     parallelism: Mapped[int]
     forget_after_days: Mapped[int]  # state of a key that is not seen for so long is dropped; 0 is never
     note: Mapped[str]

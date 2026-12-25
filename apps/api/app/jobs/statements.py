@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..db.models import Deployment, Job, JobVersion, StreamTable
-from ..tables.ddl import Ddl, ReadFrom
+from ..tables.ddl import Ddl, ReadFrom, Use
 
 BATCH = {"execution.runtime-mode": "batch"}
 
@@ -44,6 +44,8 @@ class Script:
     python: str
     functions: dict[str, str]  # the code of each function
     output: str
+    # The columns that the table had when the query was saved. It may have got more since then.
+    output_columns: list[str] = field(default_factory=list)
 
 
 def query_of(version: JobVersion) -> Query:
@@ -53,6 +55,16 @@ def query_of(version: JobVersion) -> Query:
 def query_of_task(task: dict[str, Any]) -> Query:
     """Of a task of a batch job."""
     return Query(task["sql"], functions=task["functions"])
+
+
+def create_tables(
+    ddl: Ddl, tables: list[StreamTable], output: str, use: Use, read_from: ReadFrom = "earliest", group: str = ""
+) -> list[str]:
+    """What a job writes to is never followed."""
+    return [
+        ddl.create(table, read_from, group, "live" if table.name == output and use == "stream" else use)
+        for table in tables
+    ]
 
 
 def flink_name(job: Job, deployment: Deployment) -> str:
@@ -81,9 +93,10 @@ def script(
         settings["execution.state-recovery.path"] = state_path
     return Script(
         settings=settings,
-        tables=[ddl.create(table, read_from, f"data-platform-flink-{job.id}") for table in tables],
+        tables=create_tables(ddl, tables, version.output, "stream", read_from, f"data-platform-flink-{job.id}"),
         sql=version.sql,
         python=version.python,
         functions=functions,
         output=version.output,
+        output_columns=version.output_columns,
     )

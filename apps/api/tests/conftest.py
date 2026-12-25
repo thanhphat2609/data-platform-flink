@@ -10,6 +10,7 @@ from app.db.base import Base
 from app.db.session import make_engine
 from app.main import app
 
+from .fake_catalog import FakeCatalog
 from .fake_cluster import FakeCluster
 from .fake_gateway import FakeGateway
 from .fake_runner import FakeRunner
@@ -37,6 +38,12 @@ def settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
         "JOBS_JOBMANAGER": "http://127.0.0.1:1",
         "PYTHON_JOBMANAGER": "http://127.0.0.1:1",
         "PYTHON_RUNNER": "http://127.0.0.1:1",
+        "LAKE_CATALOG": "http://catalog",
+        "LAKE_SECRET": "a-secret",
+        "LAKE_LOCATION": "s3://lake/tables",
+        "LAKE_STORAGE": '{"storageType": "S3"}',
+        "LAKE_FILES": '{"io-impl": "S3FileIO"}',
+        "CHECK_SOURCES_EVERY_SECONDS": "0.05",
         "WATCH_EVERY_SECONDS": "0.05",
         "SAMPLE_EVERY_SECONDS": "0.05",
         "CLEAN_UP_EVERY_SECONDS": "0.05",
@@ -70,8 +77,18 @@ def python_cluster(runner: FakeRunner) -> FakeCluster:
 
 
 @pytest.fixture
+def catalog() -> FakeCatalog:
+    return FakeCatalog()
+
+
+@pytest.fixture
 def anonymous(
-    settings: Settings, gateway: FakeGateway, cluster: FakeCluster, runner: FakeRunner, python_cluster: FakeCluster
+    settings: Settings,
+    gateway: FakeGateway,
+    cluster: FakeCluster,
+    runner: FakeRunner,
+    python_cluster: FakeCluster,
+    catalog: FakeCatalog,
 ) -> Iterator[TestClient]:
     """The real server with a real database, and a stand-in for Flink."""
     with TestClient(app, headers={"X-Requested-With": "test"}) as client:
@@ -79,6 +96,7 @@ def anonymous(
         services.live._http = services.jobs._http = gateway.client()
         services.jobs_cluster._http = cluster.client()
         services.runner._http, services.python_cluster._http = runner.client(), python_cluster.client()
+        services.catalog._http = catalog.client()
         yield client
     # The server has stopped: while it runs, its loops use the same tables.
     engine = make_engine(DATABASE)

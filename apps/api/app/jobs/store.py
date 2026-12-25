@@ -62,6 +62,11 @@ def table_exists(db: Session, name: str) -> bool:
     return db.scalar(select(StreamTable.id).where(StreamTable.name == name)) is not None
 
 
+def columns_of(db: Session, table: str) -> list[str]:
+    columns = db.scalars(select(StreamTable.columns).where(StreamTable.name == table)).one()
+    return [column["name"] for column in columns]
+
+
 def tables_of(db: Session, query: Query, output: str) -> list[StreamTable]:
     """The saved tables that a job reads, and the one it writes."""
     wanted = names(query.sql, query.python) | {output}

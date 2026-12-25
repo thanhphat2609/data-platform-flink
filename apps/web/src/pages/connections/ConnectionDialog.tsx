@@ -19,6 +19,7 @@ const NEW: ConnectionInput = {
   database: "",
   username: "",
   tls: "verify",
+  follow: false,
 };
 
 export function ConnectionDialog({ connection, onSaved, onClose }: Props) {
@@ -107,6 +108,12 @@ export function ConnectionDialog({ connection, onSaved, onClose }: Props) {
             <select value={form.tls} onChange={(event) => set({ tls: event.target.value as ConnectionInput["tls"] })}>
               <option value="verify">Check it (safest)</option>
               <option value="trust">Trust any (for a server in your own network)</option>
+            </select>
+          </Field>
+          <Field label="In streaming jobs" hint={form.follow ? KINDS[form.kind].needs : "Needs only the right to read"}>
+            <select value={String(form.follow)} onChange={(event) => set({ follow: event.target.value === "true" })}>
+              <option value="false">Read each table once</option>
+              <option value="true">Follow every change of its rows</option>
             </select>
           </Field>
         </div>

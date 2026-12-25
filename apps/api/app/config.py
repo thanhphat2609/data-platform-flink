@@ -1,5 +1,7 @@
 """Settings, read from environment variables that start with DPF_."""
 
+from typing import Any
+
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -22,6 +24,14 @@ class Settings(BaseSettings):
     # The Python cluster: its JobManager, and the runner that starts jobs on it.
     python_jobmanager: str
     python_runner: str
+
+    # The lake: the Iceberg catalog, its secret, and where the files of the tables are.
+    lake_catalog: str  # the workers use this address too
+    lake_secret: str
+    lake_location: str  # such as s3://bucket/tables
+    lake_storage: dict[str, Any]  # how the catalog reaches it: the "storageConfigInfo" of Apache Polaris
+    lake_files: dict[str, str]  # how Flink reaches it: the options of Iceberg
+    check_sources_every_seconds: float = 60  # has a table changed that is copied into the lake?
 
     # The first admin, created when there are no users yet.
     admin_email: str = ""

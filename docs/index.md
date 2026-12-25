@@ -6,6 +6,7 @@
 | Explore Kafka with SQL | [Live SQL](guides/live-sql.md) |
 | Run a query all the time | [Streaming jobs](guides/streaming-jobs.md) |
 | Run queries by a schedule | [Batch jobs](guides/batch-jobs.md) |
+| Copy sources, and keep results, in the lake | [The lake and ingestion](guides/ingestion.md) |
 | Use Python | [Python](guides/python.md) |
 | Use MySQL or SQL Server | [Connections](guides/connections.md) |
 | Give people access, approve jobs | [People, teams and reviews](guides/teams.md) |

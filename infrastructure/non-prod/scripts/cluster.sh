@@ -61,7 +61,7 @@ up() {
     "build -t data-platform-flink-web:dev ../apps/web"
   docker network inspect "$NETWORK" >/dev/null 2>&1 || docker network create "$NETWORK" >/dev/null
   together "services up -d --wait storage" "master up -d --wait zookeeper"
-  services run --rm storage-bucket
+  services run --rm storage-buckets
   together "services up -d --wait kafka sample-orders mysql" "master up -d --wait" "worker 1 up -d" "worker 2 up -d"
   echo "Open http://localhost:8080 and sign in with admin@example.com and local-only-password"
 }

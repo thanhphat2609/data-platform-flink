@@ -1,11 +1,12 @@
 #!/bin/sh
-# Backups of the platform's database: people, tables, worksheets, jobs and their history.
+# Backups of the platform's database: people, tables, worksheets, jobs, and which files the lake has.
 #
 #   backup.sh            one every day (what the container does)
 #   backup.sh now        one now
 #   backup.sh restore    put the newest one back; or name one: restore platform-20260131-020000.dump
 #
-# Stop the API before a restore. The secret key is not in a backup: without it, saved passwords cannot be unlocked.
+# Stop the API and the catalog before a restore: docs/guides/operations.md
+# The secret key is not in a backup: without it, saved passwords cannot be unlocked.
 set -eu
 umask 077
 DIR=${BACKUP_DIR:-/backups}

@@ -29,6 +29,7 @@ class ConnectionInput(BaseModel):
     database: str
     username: str = Field(min_length=1, max_length=128)
     tls: Literal["verify", "trust"] = "verify"
+    follow: bool = False  # streaming jobs follow the changes of its tables
 
     @field_validator("host")
     @classmethod

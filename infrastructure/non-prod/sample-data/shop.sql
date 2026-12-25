@@ -18,3 +18,6 @@ CREATE TABLE tier_daily (
   revenue DECIMAL(18, 2),
   PRIMARY KEY (`day`, tier)
 );
+
+-- So that streaming jobs can follow the changes of its tables.
+GRANT REPLICATION SLAVE, REPLICATION CLIENT ON *.* TO 'platform'@'%';

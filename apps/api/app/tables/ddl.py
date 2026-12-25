@@ -5,9 +5,10 @@ import time
 from dataclasses import dataclass
 from typing import Literal
 
-from ..connections import jdbc
+from ..connections import cdc, jdbc
 from ..connections.secrets import Secrets
 from ..db.models import StreamTable
+from ..lake.options import Lake, follow
 
 NAME = re.compile(r"[a-z][a-z0-9_]{0,62}")
 FIELD = re.compile(r"[A-Za-z_][A-Za-z0-9_\-]{0,127}")
@@ -16,6 +17,8 @@ DATABASE_TABLE = re.compile(r"[\w$ \-]{1,128}(\.[\w$ \-]{1,128})?")
 _TYPE = re.compile(r"[A-Za-z][\w<>(),` ]{0,2000}")
 
 ReadFrom = Literal["earliest", "latest", "15m", "1h", "24h"]
+# What reads or writes a table: a worksheet, a streaming job or a batch job. Only a streaming job follows changes.
+Use = Literal["live", "stream", "batch"]
 _BACK = {"15m": 15 * 60, "1h": 3600, "24h": 24 * 3600}
 
 
@@ -39,30 +42,36 @@ class Ddl:
 
     kafka: str
     secrets: Secrets
+    lake: Lake
 
-    def create(self, table: StreamTable, read_from: ReadFrom = "latest", group: str = "", batch: bool = False) -> str:
-        """`group` is the name under which Kafka's tools show how far a job has read.
-
-        A batch job reads a topic from its start to the message that is the newest one when the job starts.
-        """
+    def create(self, table: StreamTable, read_from: ReadFrom = "latest", group: str = "", use: Use = "live") -> str:
+        """`group` is the name under which Kafka's tools show how far a job has read."""
         lines = [f"`{column['name']}` {column['type']}" for column in table.columns]
         if table.time_column:
             late = _interval(table.late_seconds)
             lines.append(f"WATERMARK FOR `{table.time_column}` AS `{table.time_column}` - {late}")
         if table.key_columns:
             lines.append(f"PRIMARY KEY ({', '.join(f'`{name}`' for name in table.key_columns)}) NOT ENFORCED")
-        if table.connection:
+        if table.lake:
+            followed = use == "stream" and not table.key_columns
+            options = {**self.lake.options(table.name), **(follow(read_from, _since(read_from)) if followed else {})}
+        elif table.connection:
             password = self.secrets.unlock(table.connection.password)
-            options = jdbc.options(table.connection, table.database_table or "", password)
+            followed = use == "stream" and table.connection.follow and table.key_columns
+            options = (cdc if followed else jdbc).options(table.connection, table.database_table or "", password)
         else:
-            options = {
-                "topic": table.topic or "",
-                "properties.bootstrap.servers": self.kafka,
-                **({"properties.group.id": group} if group else {}),
-                **(_latest_of_each_key() if table.key_columns else _all_messages("earliest" if batch else read_from)),
-                **({"scan.bounded.mode": "latest-offset"} if batch else {}),
-            }
+            options = self._kafka(table, read_from, group, use == "batch")
         return create_table(table.name, lines, options)
+
+    def _kafka(self, table: StreamTable, read_from: ReadFrom, group: str, batch: bool) -> dict[str, str]:
+        """A batch job reads a topic from its start to the message that is the newest one when the job starts."""
+        return {
+            "topic": table.topic or "",
+            "properties.bootstrap.servers": self.kafka,
+            **({"properties.group.id": group} if group else {}),
+            **(_latest_of_each_key() if table.key_columns else _all_messages("earliest" if batch else read_from)),
+            **({"scan.bounded.mode": "latest-offset"} if batch else {}),
+        }
 
 
 def create_table(name: str, lines: list[str], options: dict[str, str]) -> str:
@@ -101,8 +110,12 @@ def _latest_of_each_key() -> dict[str, str]:
     return {"connector": "upsert-kafka", **_json("key."), **_json("value.")}
 
 
+def _since(read_from: ReadFrom) -> int | None:
+    """In milliseconds. None for a start that is not a moment."""
+    return int((time.time() - _BACK[read_from]) * 1000) if read_from in _BACK else None
+
+
 def _start(read_from: ReadFrom) -> dict[str, str]:
-    if read_from in _BACK:
-        since = int((time.time() - _BACK[read_from]) * 1000)
+    if since := _since(read_from):
         return {"scan.startup.mode": "timestamp", "scan.startup.timestamp-millis": str(since)}
     return {"scan.startup.mode": f"{read_from}-offset"}

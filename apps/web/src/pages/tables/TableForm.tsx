@@ -6,38 +6,20 @@ import { Field } from "../../components/ui";
 import { ColumnsEditor } from "./ColumnsEditor";
 import { DatabasePicker } from "./DatabasePicker";
 import { KeyPicker } from "./KeyPicker";
+import { asName, NEW_TABLE } from "./newTable";
 import { TimeColumn } from "./TimeColumn";
 import { TopicPicker } from "./TopicPicker";
 
-const NEW: TableInput = {
-  name: "",
-  description: "",
-  topic: null,
-  connection_id: null,
-  database_table: null,
-  columns: [],
-  time_column: null,
-  late_seconds: 5,
-  key_columns: [],
-};
 const KEY_HINT = {
   topic: "Only for topics where a newer message replaces the older one with the same key. Most have none.",
   database: "A job that writes a row with the same key again replaces it. Without a key, it adds one more.",
 };
 
-/** "Shop.Orders-v1" → "shop_orders_v1" */
-const asName = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/^dbo\./, "")
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^[^a-z]+|_+$/g, "")
-    .slice(0, 63);
-
 export function TableForm({ table, readOnly }: { table?: StreamTable; readOnly?: boolean }) {
   const navigate = useNavigate();
-  const [form, setForm] = useState<TableInput>(table ?? NEW);
+  const [form, setForm] = useState<TableInput>(table ?? NEW_TABLE);
   const [source, setSource] = useState<"topic" | "database">(table?.connection_id ? "database" : "topic");
+  const lake = Boolean(table?.lake); // made by a job or an ingestion: here only its description can be changed
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const set = (change: Partial<TableInput>) => setForm((now) => ({ ...now, ...change }));
@@ -47,7 +29,7 @@ export function TableForm({ table, readOnly }: { table?: StreamTable; readOnly?:
 
   const change = (to: typeof source) => {
     setSource(to);
-    setForm((now) => ({ ...NEW, name: "", description: now.description }));
+    setForm((now) => ({ ...NEW_TABLE, description: now.description }));
   };
 
   const submit = async (event: FormEvent) => {
@@ -85,9 +67,8 @@ export function TableForm({ table, readOnly }: { table?: StreamTable; readOnly?:
             ))}
           </fieldset>
         )}
-        {source === "topic" ? (
-          <TopicPicker topic={form.topic} onChange={found} />
-        ) : (
+        {!lake && source === "topic" && <TopicPicker topic={form.topic} onChange={found} />}
+        {!lake && source === "database" && (
           <DatabasePicker connection={form.connection_id} table={form.database_table} onChange={found} />
         )}
         <div className="form-grid">
@@ -111,6 +92,18 @@ export function TableForm({ table, readOnly }: { table?: StreamTable; readOnly?:
             />
           </Field>
         </div>
+        {lake && (
+          <>
+            <p className="muted small">In the lake. Key: {form.key_columns.join(", ") || "none"}. Columns:</p>
+            <p>
+              {form.columns.map((column) => (
+                <code key={column.name} className="column-chip">
+                  {column.name} {column.type.toLowerCase()}
+                </code>
+              ))}
+            </p>
+          </>
+        )}
         {(form.topic || form.database_table) && (
           <>
             <ColumnsEditor columns={form.columns} onChange={(columns) => set({ columns })} />

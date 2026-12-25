@@ -1,8 +1,10 @@
 // The one place that talks to the API. The browser sends its session cookie by itself.
 import type * as T from "./types";
+import type * as L from "./types.lake";
 import type * as O from "./types.operations";
 
 export type * from "./types";
+export type * from "./types.lake";
 export type * from "./types.operations";
 
 export class ApiError extends Error {
@@ -79,6 +81,10 @@ export const api = {
   planJob: ({ sql, python }: T.Code) => call<T.Plan>("POST", "/jobs/plan", { sql, python }),
   checkJob: ({ sql, python }: T.Code, output: string) =>
     call<{ problem: T.Problem | null }>("POST", "/jobs/check", { sql, python, output }),
+
+  ingestions: () => call<L.Ingestion[]>("GET", "/ingestions"),
+  createIngestion: (source: T.TableInput) => call<L.Ingestion>("POST", "/ingestions", source),
+  acceptChanges: (job: string) => call<L.Ingestion>("POST", `/ingestions/${job}/accept`),
 
   functions: () => call<T.FunctionLine[]>("GET", "/functions"),
   function: (name: string) => call<T.PythonFunction>("GET", `/functions/${name}`),

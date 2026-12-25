@@ -11,14 +11,14 @@ services:
     networks: [platform]
     healthcheck: { test: ["CMD", "nc", "-z", "127.0.0.1", "9000"], interval: 3s, timeout: 3s, retries: 20 }
 
-  storage-bucket:
+  storage-buckets:
     image: ${FLINK_IMAGE}
-    entrypoint: ["bash", "/create-bucket.sh"]
+    entrypoint: ["bash", "/create-buckets.sh", "flink-state", "flink-lake"]
     environment:
       ACCESS: local-only:local-only-secret
-      BUCKET_URL: http://storage:9000/flink-state
+      STORAGE_URL: http://storage:9000
     volumes:
-      - ./scripts/create-bucket.sh:/create-bucket.sh:ro
+      - ./scripts/create-buckets.sh:/create-buckets.sh:ro
     networks: [platform]
     depends_on:
       storage: { condition: service_healthy }

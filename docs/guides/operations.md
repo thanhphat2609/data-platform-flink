@@ -40,7 +40,7 @@ The platform keeps the saved states of the newest 5 deployments of each job, and
 
 ## Backups
 
-Everything the platform knows is in Postgres on the master: people, tables, worksheets, jobs, history. The container `backup` writes it to a file every day and keeps the newest 14.
+Everything the platform knows is in Postgres on the master: people, tables, worksheets, jobs, history, and which files belong to each table of the lake. The container `backup` writes it to a file every day and keeps the newest 14.
 
 **On a real master, set `BACKUP_DIR` to a folder of the shared storage.** The default is a volume on the same disk, which is lost together with the machine. And keep `SECRET_KEY` somewhere else: it is not in the backup, and without it nobody can unlock the passwords of connections.
 
@@ -48,10 +48,10 @@ Everything the platform knows is in Postgres on the master: people, tables, work
 docker exec flink-master-backup-1 /backup.sh now
 ```
 
-To put the newest one back, stop the API first:
+To put the newest one back, stop the API and the catalog first:
 
 ```bash
-docker stop flink-master-api-1
+docker stop flink-master-api-1 flink-master-catalog-1
 ```
 
 ```bash
@@ -59,10 +59,12 @@ docker exec flink-master-backup-1 /backup.sh restore
 ```
 
 ```bash
-docker start flink-master-api-1
+docker start flink-master-api-1 flink-master-catalog-1
 ```
 
 Jobs run on meanwhile. The API finds them again when it starts.
+
+**Tables of the lake go back to the time of the backup too.** Rows that were written after it are gone from them. Start their [ingestions](ingestion.md) again without state, so that everything is copied anew.
 
 ## Settings of the API
 

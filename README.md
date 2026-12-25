@@ -1,8 +1,8 @@
 # Data Platform Flink
 
-A self-service data platform for Apache Flink: explore Kafka with live SQL, then turn a working query into a streaming or batch job. It runs on Docker, on one master machine and as many workers as you need.
+A self-service data platform for Apache Flink: explore Kafka with live SQL, turn a working query into a streaming or batch job, and keep the results in Iceberg tables. It runs on Docker, on one master machine and as many workers as you need.
 
-> **Status: milestone 5 of 9, PyFlink.** You can explore Kafka topics and database tables with SQL in the browser, turn a query into a job that always runs, build scheduled jobs with several tasks, add Python where SQL is not enough, and work in teams, with reviews, alerts and charts. **Not tested:** SQL Server, real VMs and Azure. See the [roadmap](docs/roadmap.md).
+> **Status: milestone 6 of 9, the lake and ingestion.** You can explore Kafka topics and database tables with SQL in the browser, copy them into Iceberg tables that stay up to date, turn a query into a job that always runs, build scheduled jobs with several tasks, add Python where SQL is not enough, and work in teams, with reviews, alerts and charts. **Not tested:** SQL Server, real VMs and Azure. See the [roadmap](docs/roadmap.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/worksheet-dark.png">
@@ -11,7 +11,7 @@ A self-service data platform for Apache Flink: explore Kafka with live SQL, then
 
 ## Try it
 
-You need Docker and about 12 GB of free memory.
+You need Docker and about 13 GB of free memory.
 
 ```bash
 make up
@@ -23,7 +23,7 @@ Open http://localhost:8080 and sign in with `admin@example.com` and `local-only-
 SELECT city, COUNT(*) AS orders, SUM(amount) AS amount FROM orders GROUP BY city
 ```
 
-More: [run it on your computer](docs/getting-started/local.md), [live SQL](docs/guides/live-sql.md), [streaming jobs](docs/guides/streaming-jobs.md), [batch jobs](docs/guides/batch-jobs.md), [Python](docs/guides/python.md), [people and reviews](docs/guides/teams.md), [operations](docs/guides/operations.md).
+More: [run it on your computer](docs/getting-started/local.md), [live SQL](docs/guides/live-sql.md), [streaming jobs](docs/guides/streaming-jobs.md), [batch jobs](docs/guides/batch-jobs.md), [the lake and ingestion](docs/guides/ingestion.md), [Python](docs/guides/python.md), [people and reviews](docs/guides/teams.md), [operations](docs/guides/operations.md).
 
 ## How it fits together
 
@@ -37,6 +37,7 @@ flowchart LR
     api --> gl[SQL Gateway<br/>live] --> jl[JobManager<br/>live]
     api --> gj[SQL Gateway<br/>jobs] --> jj[JobManager<br/>jobs]
     api --> rp[Runner<br/>python] --> jp[JobManager<br/>python]
+    api --> cat[Catalog<br/>tables of the lake] --- db
     zk[(ZooKeeper<br/>who leads, which jobs run)]
     jl --- zk
     jj --- zk
@@ -58,6 +59,8 @@ flowchart LR
   kafka[(Kafka)] <--> w1 & w2
   sql[(MySQL, SQL Server)] <--> w1 & w2
   w1 & w2 --> state[(Shared storage<br/>checkpoints, savepoints)]
+  w1 & w2 <--> lake[(The lake<br/>Iceberg tables)]
+  w1 & w2 -. which version is current .-> cat
 ```
 
 More in the [architecture overview](docs/architecture/overview.md).
@@ -88,6 +91,13 @@ A batch job runs its tasks in order, by a schedule or after another job.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/batch-run-dark.png">
   <img alt="A run of a batch job: a graph of four tasks that succeeded, and the SQL and log of one of them" src="docs/images/batch-run-light.png">
+</picture>
+
+Copy a topic or a table of a database into the lake without SQL. When its source changes so that the copy would be wrong, it is paused and you choose how it goes on.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/ingestion-dark.png">
+  <img alt="The list of copies: one is running, and another is paused because its source has changed" src="docs/images/ingestion-light.png">
 </picture>
 
 Where SQL is not enough, write a Python function, try it, and call it in any job.

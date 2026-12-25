@@ -27,8 +27,8 @@ export function TablesPage() {
     <>
       <PageHeader title="Tables">{data && data.length > 0 && add}</PageHeader>
       <p className="lead">
-        A table gives names and types to a Kafka topic or to a table of a database, so that everybody can use it with
-        SQL.
+        Everything that SQL can read: Kafka topics, tables of databases, and tables of the lake, which jobs and
+        ingestions fill.
       </p>
       <ErrorBanner error={error} onRetry={() => void reload()} />
       {!data && !error && <Loading what="tables" />}
@@ -61,8 +61,10 @@ export function TablesPage() {
                     {table.description && <div className="muted small">{table.description}</div>}
                   </td>
                   <td>
-                    <code>{table.topic ?? table.database_table}</code>
-                    <div className="muted small">{table.topic ? "Kafka" : connectionName(table)}</div>
+                    <code>{table.topic ?? table.database_table ?? table.name}</code>
+                    <div className="muted small">
+                      {table.lake ? "Lake" : table.topic ? "Kafka" : connectionName(table)}
+                    </div>
                   </td>
                   <td className="number">{table.columns.length}</td>
                   <td>{table.time_column ? <code>{table.time_column}</code> : <span className="muted">none</span>}</td>
@@ -95,7 +97,9 @@ export function TablesPage() {
           onDelete={() => api.deleteTable(deleting.id).then(reload)}
           onClose={() => setDeleting(null)}
         >
-          Queries that use this table stop working. The data itself stays.
+          {deleting.lake
+            ? "All its rows are deleted from the lake. Nobody can bring them back."
+            : "Queries that use this table stop working. The data itself stays."}
         </ConfirmDelete>
       )}
     </>

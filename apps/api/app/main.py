@@ -16,6 +16,7 @@ from .api import (
     connections,
     functions,
     health,
+    ingestions,
     job_actions,
     jobs,
     people,
@@ -28,6 +29,7 @@ from .config import Settings
 from .connections.secrets import Unreadable
 from .db.session import migrate
 from .flink.errors import FlinkError
+from .lake.catalog import LakeError
 from .queries.runner import close_forgotten
 from .services import Services
 from .tables.topics import KafkaDown
@@ -49,7 +51,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Data Platform Flink", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
 api = APIRouter(prefix="/api/v1")
-building = (connections, functions, tables, worksheets, queries, jobs, job_actions, batch_jobs, batch_runs)
+running = (jobs, job_actions, ingestions, batch_jobs, batch_runs)
+building = (connections, functions, tables, worksheets, queries, *running)
 operating = (people, reviews, alerts, audit, health, cluster)
 for part in (auth, *building, *operating):
     api.include_router(part.router)
@@ -66,6 +69,11 @@ app.include_router(api)
 @app.exception_handler(FlinkError)
 async def flink_error(_: Request, error: FlinkError) -> JSONResponse:
     return JSONResponse({"detail": error.message}, status_code=422 if error.from_statement else 503)
+
+
+@app.exception_handler(LakeError)
+async def lake_error(_: Request, error: LakeError) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, status_code=422 if error.refused else 503)
 
 
 @app.exception_handler(KafkaDown)
