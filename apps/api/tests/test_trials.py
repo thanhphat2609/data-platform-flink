@@ -46,6 +46,13 @@ def test_without_a_key_equal_rows_are_counted() -> None:
     assert (found.same, found.missing, found.added) == (1, 1, 1)
 
 
+@pytest.mark.parametrize("key", ["city", ""])
+def test_the_last_digits_of_a_sum_do_not_count(key: str) -> None:
+    old = results(message(city="Hue", total=104870.26999999947), key=key)
+    assert compare(old, results(message(city="Hue", total=104870.2700000001), key=key)).same == 1
+    assert compare(old, results(message(city="Hue", total=104870.28), key=key)).same == 0
+
+
 def test_only_columns_that_both_have_are_compared() -> None:
     old = results(message(city="Hue", gone=1, _ingested_at="1"), columns="city gone _ingested_at")
     new = results(message(city="Hue", fresh=1, _ingested_at="2"), columns="city fresh _ingested_at")

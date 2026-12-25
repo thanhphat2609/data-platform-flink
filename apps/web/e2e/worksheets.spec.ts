@@ -34,6 +34,7 @@ test("count per ten seconds, with the time column", async ({ page }) => {
 FROM TABLE(TUMBLE(TABLE orders, DESCRIPTOR(order_time), INTERVAL '10' SECOND))
 GROUP BY window_start, window_end`;
   await openWorksheet(page, "Windows", sql);
+  await page.getByLabel("Read from").selectOption("15m"); // a long time has more windows than the row limit
   await run(page).click();
   await expect(rows(page).first()).toBeVisible();
   await stop(page).click();

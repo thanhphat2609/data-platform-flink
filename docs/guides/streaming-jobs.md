@@ -53,6 +53,7 @@ You can test a version before an admin has approved it. The result is shown in t
 Good to know:
 
 - Values that are always new, such as `CURRENT_TIMESTAMP`, are always different. Only `_ingested_at` is left out.
+- The last digits of numbers such as `DOUBLE` are not compared: a sum depends a little on the order of the rows.
 - Without a key in the table for the results, a changed row counts as one missing and one new row.
 - Topics with a key, and tables of the lake, are read as a whole. So are tables of a database. If somebody changes those during the test, a few rows can differ for this reason only.
 - The saved state is tried only when the job writes to Kafka. Else a deploy finds out, and goes back by itself.

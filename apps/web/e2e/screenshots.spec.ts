@@ -49,6 +49,7 @@ for (const theme of ["light", "dark"] as const) {
     await shot("deploy");
 
     await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /^Version 2/ }).click();
     await page.getByRole("button", { name: "Test version 2" }).click();
     await page.getByRole("button", { name: "Start the test" }).click();
     await expect(page.locator("details .badge").first()).toHaveText("Finished", { timeout: 60_000 });

@@ -76,7 +76,7 @@ def _by_key(difference: Difference, before: list[Row], after: list[Row], key: li
     news = {_text({name: row.get(name) for name in key}): row for row in after}
     for which in olds | news:
         old, new = olds.get(which), news.get(which)
-        if old == new:
+        if old and new and all(_equal(old.get(name), new[name]) for name in new):
             difference.same += 1
             continue
         if old is None:
@@ -86,20 +86,31 @@ def _by_key(difference: Difference, before: list[Row], after: list[Row], key: li
         else:
             difference.changed += 1
             for name in new:
-                if old.get(name) != new[name]:
+                if not _equal(old.get(name), new[name]):
                     difference.columns[name] = difference.columns.get(name, 0) + 1
         if len(difference.examples) < _EXAMPLES:
             difference.examples.append({"old": old, "new": new})
 
 
 def _as_a_whole(difference: Difference, before: list[Row], after: list[Row]) -> None:
-    olds, news = Counter(map(_text, before)), Counter(map(_text, after))
+    olds, news = (
+        Counter(_text({name: _rounded(row[name]) for name in row}) for row in rows) for rows in (before, after)
+    )
     missing, added = olds - news, news - olds
     difference.missing, difference.added = missing.total(), added.total()
     difference.same = difference.rows - difference.added
     half = _EXAMPLES // 2
     difference.examples = [{"old": json.loads(row), "new": None} for row in list(missing.elements())[:half]]
     difference.examples += [{"old": None, "new": json.loads(row)} for row in list(added.elements())[:half]]
+
+
+def _equal(old: Any, new: Any) -> bool:
+    return old == new or _rounded(old) == _rounded(new)
+
+
+def _rounded(value: Any) -> Any:
+    """The last digits of a sum depend on the order of the rows, and that is never the same twice."""
+    return float(f"{value:.11g}") if isinstance(value, float) else value
 
 
 def _only(rows: Iterable[Row], columns: list[str]) -> list[Row]:
