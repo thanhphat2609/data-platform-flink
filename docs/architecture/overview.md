@@ -7,7 +7,7 @@ flowchart LR
   user([You]) --> web
   subgraph master[Master machine]
     web[Web app] --> api[API]
-    api --- db[(Postgres<br/>users, tables, jobs)]
+    api --- db[(Postgres<br/>users, tables, jobs, runs)]
     api --> gl[SQL Gateway<br/>live] --> jl[JobManager<br/>live]
     api --> gj[SQL Gateway<br/>jobs] --> jj[JobManager<br/>jobs]
     zk[(ZooKeeper<br/>who leads, which jobs run)]
@@ -25,6 +25,7 @@ flowchart LR
   jl --> tl1 & tl2
   jj --> tj1 & tj2
   kafka[(Kafka)] <--> w1 & w2
+  sql[(MySQL, SQL Server)] <--> w1 & w2
   w1 & w2 --> state[(Shared storage<br/>checkpoints, savepoints)]
 ```
 
@@ -52,6 +53,10 @@ Each machine runs parts of two separate Flink clusters:
 A heavy live query cannot take the slots or the memory of a job. The two share the machine's CPU; each TaskManager has a limit. Why: [decision 0002](../adr/0002-separate-live-and-jobs-clusters.md).
 
 The live cluster does not save state on purpose. When a cluster does, Flink shows rows only after each save, so a query would seem to hang.
+
+## How a batch job runs
+
+The API looks every few seconds at the runs that are not over. It starts each task whose earlier tasks have succeeded, asks Flink how the running ones are doing, and tries failed ones again. What it knows is in Postgres only, so after a restart it goes on where it was.
 
 ## How a job is deployed
 

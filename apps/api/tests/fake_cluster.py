@@ -26,6 +26,7 @@ class FakeCluster:
     slots: int = 4
     broken: dict[str, str] = field(default_factory=dict)  # text in an INSERT → the error its job gets
     refuse_savepoint: str = ""
+    slow: bool = False  # batch jobs go on until the test ends them; else they are over at once
     jobs: dict[str, FakeJob] = field(default_factory=dict)
     log: str = ""
 
@@ -41,9 +42,12 @@ class FakeCluster:
     def _start(self, statement: str, settings: dict[str, str]) -> str:
         job_id = uuid4().hex
         job = FakeJob(settings["pipeline.name"], settings.get("execution.state-recovery.path"))
+        batch = settings.get("execution.runtime-mode") == "batch"
+        if batch and not self.slow:
+            job.state = "FINISHED"
         for text, error in self.broken.items():
             if text in statement:
-                job.state, job.error = "RESTARTING", error
+                job.state, job.error = "FAILED" if batch else "RESTARTING", error
         self.jobs[job_id] = job
         return job_id
 

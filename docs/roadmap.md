@@ -3,7 +3,7 @@
 A self-service platform for Apache Flink: explore with live SQL, then turn a working query into a streaming or batch
 job. It runs on Docker, on one master machine and as many workers as needed.
 
-**Now:** milestones 0 to 2 are built. Next is milestone 3, batch SQL jobs.
+**Now:** milestones 0 to 3 are built. Next is milestone 4, users and operations.
 
 ## Principles
 
@@ -22,7 +22,7 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 | **0** (built) | **Foundation.** Repo rules, CI, docs, the Flink image, a local master and two workers | One command starts everything with sample Kafka data |
 | **1** (built) | **Live SQL.** Worksheet, saved tables, errors while typing | You query Kafka in the browser, with row and time limits |
 | **2** (built) | **Streaming SQL jobs.** Save as job, deploy, savepoints, logs | A job survives losing a worker, and a bad upgrade rolls back |
-| 3 | **Batch SQL jobs.** Schedules, a graph of tasks, retries; read MySQL and SQL Server directly | A daily job runs after the job it depends on |
+| **3** (built) | **Batch SQL jobs.** Schedules, a graph of tasks, retries; read MySQL and SQL Server directly | A daily job runs after the job it depends on |
 | 4 | **Users and operations.** Roles, approvals, audit log, alerts, metrics | Each person can do only what their role allows |
 | 5 | **PyFlink.** Python functions in SQL, then full jobs, on a cluster of their own | A `.py` job deploys and upgrades like a SQL job |
 | 6 | **Iceberg catalog and ingestion.** One central catalog; Kafka and database changes into tables | A new table is set up in minutes; a breaking schema change pauses safely |
@@ -59,6 +59,16 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 - [x] How each job is doing, seen from the cluster all the time
 - [x] The log of one job, from all workers
 
+### 3. Batch SQL jobs
+
+- [x] Connections to MySQL and SQL Server, with encrypted passwords; tables and columns read from the database
+- [x] Jobs with tasks that depend on each other, checked by Flink before they are saved; versions
+- [x] Schedules in a time zone, start after another job, start by hand, pause
+- [x] The period of a run in the SQL, and runs for past days
+- [x] Retries, time limit, cancel, go on from the task that failed
+- [x] A page for each run: the graph, the reason of a failure, the log
+- [ ] A test with a real SQL Server (it needs somebody to accept its license terms)
+
 The other checklists are written when their milestone starts.
 
 ## Known limits
@@ -68,6 +78,7 @@ The other checklists are written when their milestone starts.
 
 ## Not tested yet
 
+- SQL Server as a source and as a target of jobs.
 - Real VMs, the firewall between them, and Azure Blob (milestone 9).
 - Losing the whole master machine, or the shared storage. The JobManager alone is tested.
 

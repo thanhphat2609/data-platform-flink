@@ -15,10 +15,12 @@ from ..db.models import Deployment, Job, JobVersion, utcnow
 from ..flink.errors import FlinkError
 from ..flink.gateway import Gateway
 from ..flink.jobmanager import JobManager
+from ..tables.ddl import Ddl
 from . import store
 from .health import wait_for_slots, wait_until_healthy, wait_until_over
 from .statements import Script, Start, script
 from .status import FAILED, RESTARTING, RUNNING, STOPPED, STOPPING
+from .submit import submit
 
 
 class Busy(Exception):
@@ -27,10 +29,16 @@ class Busy(Exception):
 
 class Deployer:
     def __init__(
-        self, gateway: Gateway, cluster: JobManager, sessions: sessionmaker[Session], settings: Settings
+        self,
+        gateway: Gateway,
+        cluster: JobManager,
+        ddl: Ddl,
+        sessions: sessionmaker[Session],
+        settings: Settings,
     ) -> None:
         self._gateway = gateway
         self._cluster = cluster
+        self._ddl = ddl
         self._sessions = sessions
         self._settings = settings
         self._work: dict[str, asyncio.Task[None]] = {}  # by job id
@@ -90,7 +98,7 @@ class Deployer:
             async with asyncio.timeout(self._settings.deploy_max_seconds):
                 parallelism, wanted = self._script(deployment_id, start)
                 await wait_for_slots(self._cluster, parallelism)
-                flink_id = await self._submit(wanted)
+                flink_id = await submit(self._gateway, wanted)
                 self._update(deployment_id, flink_job_id=flink_id)
                 state = await wait_until_healthy(self._cluster, flink_id)
         except TimeoutError:
@@ -133,16 +141,6 @@ class Deployer:
         self._end(deployment_id, STOPPED, note)
         return True
 
-    async def _submit(self, wanted: Script) -> str:
-        async with self._gateway.session(wanted.settings) as session:
-            for table in wanted.tables:
-                await session.run(table)
-            pages = await session.run(wanted.insert)
-        found = next((page.job_id for page in pages if page.job_id), None)
-        if found is None:
-            raise FlinkError("Flink did not say which job it started")
-        return found
-
     async def _cancel(self, flink_id: str) -> None:
         try:
             await self._cluster.cancel(flink_id)
@@ -158,9 +156,7 @@ class Deployer:
             version = db.get_one(JobVersion, (deployment.job_id, deployment.version))
             tables = store.tables_of(db, version.sql, version.output)
             state_path = db.get_one(Deployment, start.state_of).state_path if start.state_of else None
-            wanted = script(
-                job, version, deployment, tables, state_path, start.read_from, self._settings.kafka_bootstrap
-            )
+            wanted = script(job, version, deployment, tables, state_path, start.read_from, self._ddl)
             return version.parallelism, wanted
 
     def _update(self, deployment_id: str, **values: object) -> None:

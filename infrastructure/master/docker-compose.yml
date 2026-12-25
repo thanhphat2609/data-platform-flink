@@ -146,6 +146,7 @@ services:
       database: { condition: service_healthy }
     environment:
       DPF_DATABASE_URL: postgresql+psycopg://platform:${DATABASE_PASSWORD}@127.0.0.1:5432/platform
+      DPF_SECRET_KEY: ${SECRET_KEY}
       DPF_KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP}
       DPF_LIVE_GATEWAY: http://127.0.0.1:8083
       DPF_LIVE_JOBMANAGER: http://127.0.0.1:8081

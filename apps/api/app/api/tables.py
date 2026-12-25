@@ -1,7 +1,6 @@
-"""Tables: Kafka topics that SQL can read."""
+"""Tables: Kafka topics, and tables of databases, that SQL can read."""
 
 import asyncio
-import time
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException
@@ -9,9 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..db.models import StreamTable
+from ..db.models import Connection, StreamTable
 from ..jobs.store import jobs_with
-from ..tables.ddl import FIELD, NAME, TOPIC, check_type, create_table
+from ..tables.ddl import DATABASE_TABLE, FIELD, NAME, TOPIC, check_type
 from ..tables.infer import columns_of
 from .deps import Db, Me, Platform
 
@@ -38,7 +37,9 @@ class Column(BaseModel):
 class TableInput(BaseModel):
     name: str
     description: str = Field("", max_length=500)
-    topic: str
+    topic: str | None = None  # this, or the next two
+    connection_id: str | None = None
+    database_table: str | None = None
     columns: list[Column] = Field(min_length=1, max_length=500)
     time_column: str | None = None
     late_seconds: int = Field(5, ge=0, le=86400)
@@ -53,13 +54,24 @@ class TableInput(BaseModel):
 
     @field_validator("topic")
     @classmethod
-    def _topic(cls, value: str) -> str:
-        if not TOPIC.fullmatch(value):
+    def _topic(cls, value: str | None) -> str | None:
+        if value is not None and not TOPIC.fullmatch(value):
             raise ValueError("This is not the name of a Kafka topic")
+        return value
+
+    @field_validator("database_table")
+    @classmethod
+    def _database_table(cls, value: str | None) -> str | None:
+        if value is not None and not DATABASE_TABLE.fullmatch(value):
+            raise ValueError("The name of the database table may only have letters, digits, spaces, $, - and _")
         return value
 
     @model_validator(mode="after")
     def _together(self) -> "TableInput":
+        if (self.topic is None) == (self.connection_id is None or self.database_table is None):
+            raise ValueError("Choose a Kafka topic, or a table of a database")
+        if self.topic is None and self.time_column:
+            raise ValueError("Only a Kafka topic has a time column")
         types = {column.name: column.type for column in self.columns}
         if len(types) != len(self.columns):
             raise ValueError("Two columns have the same name")
@@ -100,11 +112,14 @@ def list_tables(_: Me, db: Db) -> list[TableOut]:
 async def create(body: NewTable, me: Me, db: Db, platform: Platform) -> TableOut:
     if db.scalar(select(StreamTable).where(StreamTable.name == body.name)):
         raise HTTPException(409, f"There is already a table {body.name}")
+    _connection_exists(body, db)
     if body.create_topic and body.topic in await asyncio.to_thread(platform.topics.names):
         raise HTTPException(409, f"There is already a topic {body.topic}. Add it under Tables, or take another name")
     table = StreamTable(created_by=me.email, **body.model_dump(exclude={"create_topic"}))
+    if body.connection_id:
+        table.connection = db.get_one(Connection, body.connection_id)
     await _check(table, platform)
-    if body.create_topic:
+    if body.create_topic and body.topic:
         size = platform.settings.topic_partitions, platform.settings.topic_replication
         await asyncio.to_thread(platform.topics.create, body.topic, *size, bool(body.key_columns))
     return _save(table, db)
@@ -115,8 +130,11 @@ async def change(table_id: str, body: TableInput, _: Me, db: Db, platform: Platf
     table = _find(db, table_id)
     if body.name != table.name:
         raise HTTPException(422, "A table keeps its name, because saved queries use it")
+    _connection_exists(body, db)
     for field, value in body.model_dump().items():
         setattr(table, field, value)
+    db.flush()
+    db.expire(table, ["connection"])
     await _check(table, platform)
     return _save(table, db)
 
@@ -134,7 +152,8 @@ def delete(table_id: str, _: Me, db: Db) -> None:
 def topics(_: Me, db: Db, platform: Platform) -> list[Topic]:
     used: dict[str, list[str]] = {}
     for table in db.scalars(select(StreamTable).order_by(StreamTable.name)):
-        used.setdefault(table.topic, []).append(table.name)
+        if table.topic:
+            used.setdefault(table.topic, []).append(table.name)
     return [Topic(name=name, tables=used.get(name, [])) for name in platform.topics.names()]
 
 
@@ -153,10 +172,14 @@ def preview(name: str, _: Me, platform: Platform) -> Preview:
 
 async def _check(table: StreamTable, platform: Platform) -> None:
     """Flink checks the table first, by planning a query on it: CREATE TABLE alone does not find every mistake."""
-    statement = create_table(table, platform.settings.kafka_bootstrap, "latest", time.time())
     async with platform.live.session() as session:
-        await session.run(statement)
+        await session.run(platform.ddl.create(table))
         await session.run(f"EXPLAIN SELECT * FROM `{table.name}`")
+
+
+def _connection_exists(body: TableInput, db: Session) -> None:
+    if body.connection_id and db.get(Connection, body.connection_id) is None:
+        raise HTTPException(422, "This connection does not exist")
 
 
 def _save(table: StreamTable, db: Session) -> TableOut:

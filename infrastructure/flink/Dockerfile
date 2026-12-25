@@ -11,6 +11,38 @@ ADD --chown=flink:flink --chmod=644 \
   ${MAVEN_MIRROR}/org/apache/flink/${KAFKA_CONNECTOR} \
   /opt/flink/lib/
 
+# To read and write MySQL and SQL Server: the connector, a driver for each database, and two parts that the
+# connector does not start without.
+ARG JDBC_CONNECTOR=org/apache/flink/flink-connector-jdbc
+ADD --chown=flink:flink --chmod=644 \
+  --checksum=sha256:f8357ab799095e6486315db4019edf63ced762bc8c2eaa63614c7b962755564b \
+  ${MAVEN_MIRROR}/${JDBC_CONNECTOR}-core/4.1.0-2.2/flink-connector-jdbc-core-4.1.0-2.2.jar \
+  /opt/flink/lib/
+ADD --chown=flink:flink --chmod=644 \
+  --checksum=sha256:4d5cc7a60ac67f4f1f3eadc76ac7b9f591341bb01a3917b593cdd12305c44ecf \
+  ${MAVEN_MIRROR}/${JDBC_CONNECTOR}-mysql/4.1.0-2.2/flink-connector-jdbc-mysql-4.1.0-2.2.jar \
+  /opt/flink/lib/
+ADD --chown=flink:flink --chmod=644 \
+  --checksum=sha256:cf69f34c644e4dc76fb22402c65bbf4dab3f2760f82320e9f5747daeff794b3f \
+  ${MAVEN_MIRROR}/${JDBC_CONNECTOR}-sqlserver/4.1.0-2.2/flink-connector-jdbc-sqlserver-4.1.0-2.2.jar \
+  /opt/flink/lib/
+ADD --chown=flink:flink --chmod=644 \
+  --checksum=sha256:0353648eaa1c91e0f4020c959abf756bc866ffd583df22ae6b6f6e0cbd43eb44 \
+  ${MAVEN_MIRROR}/com/mysql/mysql-connector-j/9.7.0/mysql-connector-j-9.7.0.jar \
+  /opt/flink/lib/
+ADD --chown=flink:flink --chmod=644 \
+  --checksum=sha256:68d62bf746aebd53379d85d98dcf52f71c1ea959341f3e649bd15eedd43964a6 \
+  ${MAVEN_MIRROR}/com/microsoft/sqlserver/mssql-jdbc/13.6.3.jre11/mssql-jdbc-13.6.3.jre11.jar \
+  /opt/flink/lib/
+ADD --chown=flink:flink --chmod=644 \
+  --checksum=sha256:d575b68bf72996e34d59013c9e877c19c0eea876fcccd49e246287048d09a54b \
+  ${MAVEN_MIRROR}/io/openlineage/openlineage-java/1.32.0/openlineage-java-1.32.0.jar \
+  /opt/flink/lib/
+ADD --chown=flink:flink --chmod=644 \
+  --checksum=sha256:39e9be8f94c64d975eeb2c407937897e9654b69c0f7de3ba4cd47c946e7cf37c \
+  ${MAVEN_MIRROR}/io/openlineage/openlineage-sql-java/1.32.0/openlineage-sql-java-1.32.0.jar \
+  /opt/flink/lib/
+
 # Every log line names its job, so that the platform can show the log of one job. Files stay small to read.
 RUN sed -i -e 's/%-5p %-60c %x/%-5p [%X{flink-job-id}] %-60c/' -e 's/size.size=100MB/size.size=10MB/' \
     conf/log4j-console.properties; \

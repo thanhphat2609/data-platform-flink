@@ -1,5 +1,6 @@
 """Settings, read from environment variables that start with DPF_."""
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -7,6 +8,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="DPF_", extra="ignore")
 
     database_url: str
+    secret_key: str = Field(min_length=32)  # locks the passwords of connections. Without it they cannot be read again
     kafka_bootstrap: str
 
     # The live cluster: its SQL Gateway, and its JobManager.
@@ -31,6 +33,9 @@ class Settings(BaseSettings):
     # Jobs. A new version that is not healthy after this time is taken back.
     deploy_max_seconds: int = 120
     watch_every_seconds: float = 5
+
+    # Batch jobs run on the same cluster, so they must leave slots for the streaming jobs.
+    batch_tasks_at_once: int = 4
 
     # Kafka topics that the platform creates for the results of jobs.
     topic_partitions: int = 4

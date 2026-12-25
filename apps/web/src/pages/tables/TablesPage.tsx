@@ -16,16 +16,22 @@ const add = (
 
 export function TablesPage() {
   const { data, error, reload } = useLoad(api.tables);
+  const connections = useLoad(api.connections);
+  const connectionName = (table: StreamTable) =>
+    connections.data?.find((connection) => connection.id === table.connection_id)?.name;
   const [deleting, setDeleting] = useState<StreamTable | null>(null);
   return (
     <>
       <PageHeader title="Tables">{data && data.length > 0 && add}</PageHeader>
-      <p className="lead">A table gives a Kafka topic names and types, so that everybody can read it with SQL.</p>
+      <p className="lead">
+        A table gives names and types to a Kafka topic or to a table of a database, so that everybody can use it with
+        SQL.
+      </p>
       <ErrorBanner error={error} onRetry={() => void reload()} />
       {!data && !error && <Loading what="tables" />}
       {data?.length === 0 && (
         <Empty icon={Table2} title="No tables yet" action={add}>
-          Choose a topic. The columns are filled in from its newest messages.
+          Choose a Kafka topic or a table of a database. The columns are filled in for you.
         </Empty>
       )}
       {data && data.length > 0 && (
@@ -34,7 +40,7 @@ export function TablesPage() {
             <thead>
               <tr>
                 <th>Name</th>
-                <th>Kafka topic</th>
+                <th>Data</th>
                 <th className="number">Columns</th>
                 <th>Time column</th>
                 <th>Changed</th>
@@ -51,7 +57,8 @@ export function TablesPage() {
                     {table.description && <div className="muted small">{table.description}</div>}
                   </td>
                   <td>
-                    <code>{table.topic}</code>
+                    <code>{table.topic ?? table.database_table}</code>
+                    <div className="muted small">{table.topic ? "Kafka" : connectionName(table)}</div>
                   </td>
                   <td className="number">{table.columns.length}</td>
                   <td>{table.time_column ? <code>{table.time_column}</code> : <span className="muted">none</span>}</td>
@@ -81,7 +88,7 @@ export function TablesPage() {
           onDelete={() => api.deleteTable(deleting.id).then(reload)}
           onClose={() => setDeleting(null)}
         >
-          Queries that use this table stop working. The Kafka topic and its messages stay.
+          Queries that use this table stop working. The data itself stays.
         </ConfirmDelete>
       )}
     </>

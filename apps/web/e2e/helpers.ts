@@ -27,3 +27,28 @@ export const editor = (page: Page) => page.getByRole("textbox", { name: /^SQL of
 export const rows = (page: Page) => page.getByRole("region", { name: "Rows" }).locator("tbody tr");
 export const run = (page: Page) => page.getByRole("button", { name: "Run", exact: true });
 export const stop = (page: Page) => page.getByRole("button", { name: "Stop", exact: true });
+
+/** The sample database, as the connection "Shop". */
+export const SHOP = {
+  name: "Shop",
+  kind: "mysql",
+  host: process.env.DPF_TEST_MYSQL ?? "mysql",
+  port: 3306,
+  database: "shop",
+  username: "platform",
+  password: "local-only",
+  tls: "trust",
+};
+
+/** The connection "Shop", and its tables "customers" and "tier_daily". Does nothing when they are there. */
+export async function addShop(request: APIRequestContext) {
+  const get = async (path: string) => (await request.get(`/api/v1${path}`)).json();
+  const post = (path: string, data: object) => request.post(`/api/v1${path}`, { headers, data });
+  expect([201, 409]).toContain((await post("/connections", SHOP)).status());
+  const { id } = (await get("/connections")).find((one: { name: string }) => one.name === SHOP.name);
+  for (const name of ["customers", "tier_daily"]) {
+    const { columns, key_columns } = await get(`/connections/${id}/tables/${name}`);
+    const table = { name, connection_id: id, database_table: name, columns, key_columns };
+    expect([201, 409]).toContain((await post("/tables", table)).status());
+  }
+}

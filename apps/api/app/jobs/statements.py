@@ -1,10 +1,11 @@
 """From a version of a job to the statements and settings that start it on Flink."""
 
-import time
 from dataclasses import dataclass, field
 
 from ..db.models import Deployment, Job, JobVersion, StreamTable
-from ..tables.ddl import ReadFrom, create_table
+from ..tables.ddl import Ddl, ReadFrom
+
+BATCH = {"execution.runtime-mode": "batch"}
 
 
 @dataclass(frozen=True)
@@ -39,7 +40,7 @@ def script(
     tables: list[StreamTable],
     state_path: str | None,
     read_from: ReadFrom,
-    bootstrap: str,
+    ddl: Ddl,
 ) -> Script:
     settings = {
         "pipeline.name": flink_name(job, deployment),
@@ -50,9 +51,8 @@ def script(
     }
     if state_path:
         settings["execution.state-recovery.path"] = state_path
-    group, now = f"data-platform-flink-{job.id}", time.time()
     return Script(
         settings=settings,
-        tables=[create_table(table, bootstrap, read_from, now, group) for table in tables],
+        tables=[ddl.create(table, read_from, f"data-platform-flink-{job.id}") for table in tables],
         insert=insert(version.sql, version.output),
     )

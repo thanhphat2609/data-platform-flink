@@ -1,6 +1,5 @@
 """Live queries: check while typing, run, read the rows, stop, and the history."""
 
-import time
 from datetime import datetime
 from typing import Any
 
@@ -13,7 +12,7 @@ from ..db.models import QueryRecord, StreamTable
 from ..flink.errors import FlinkError
 from ..flink.statements import NotAllowed, one_select, words
 from ..queries.runner import Query, TooMany
-from ..tables.ddl import ReadFrom, create_table
+from ..tables.ddl import ReadFrom
 from .deps import Db, Me, Platform
 
 router = APIRouter(prefix="/queries", tags=["queries"])
@@ -127,4 +126,4 @@ def _out(query: Query) -> QueryOut:
 def _tables(db: Session, sql: str, read_from: ReadFrom, platform: Platform) -> list[str]:
     """CREATE TABLE for each saved table that the query names."""
     named = db.scalars(select(StreamTable).where(StreamTable.name.in_(words(sql))))
-    return [create_table(table, platform.settings.kafka_bootstrap, read_from, time.time()) for table in named]
+    return [platform.ddl.create(table, read_from) for table in named]

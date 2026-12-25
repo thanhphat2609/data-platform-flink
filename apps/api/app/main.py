@@ -6,8 +6,9 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from .api import auth, cluster, job_actions, jobs, queries, tables, worksheets
+from .api import auth, batch_jobs, batch_runs, cluster, connections, job_actions, jobs, queries, tables, worksheets
 from .config import Settings
+from .connections.secrets import Unreadable
 from .db.session import migrate
 from .flink.errors import FlinkError
 from .queries.runner import close_forgotten
@@ -25,13 +26,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         create_first_admin(db, settings.admin_email, settings.admin_password)
         close_forgotten(db)
     services.watcher.start()
+    services.batch.start()
     yield
     await services.close()
 
 
 app = FastAPI(title="Data Platform Flink", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
 api = APIRouter(prefix="/api/v1")
-for part in (auth, tables, worksheets, queries, jobs, job_actions, cluster):
+for part in (auth, connections, tables, worksheets, queries, jobs, job_actions, batch_jobs, batch_runs, cluster):
     api.include_router(part.router)
 
 
@@ -51,3 +53,8 @@ async def flink_error(_: Request, error: FlinkError) -> JSONResponse:
 @app.exception_handler(KafkaDown)
 async def kafka_down(_: Request, error: KafkaDown) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, status_code=503)
+
+
+@app.exception_handler(Unreadable)
+async def password_unreadable(_: Request, error: Unreadable) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, status_code=422)

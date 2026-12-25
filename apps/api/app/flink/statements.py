@@ -31,6 +31,6 @@ def words(sql: str) -> set[str]:
 
 def _without_end(sql: str) -> str:
     """Cut the semicolon at the end, and what follows it: only spaces and comments."""
-    masked = _SKIP.sub(lambda skipped: " " * len(skipped[0]), sql)
+    masked = _SKIP.sub(lambda skipped: ("'" if skipped[0][0] == "'" else " ") * len(skipped[0]), sql)
     end = masked.rstrip("; \n\t\r")
     return sql[: len(end)]

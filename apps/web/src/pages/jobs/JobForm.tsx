@@ -5,7 +5,7 @@ import { api, type Job, type VersionInput } from "../../api";
 import { SqlEditor } from "../../components/SqlEditor";
 import { ErrorBanner } from "../../components/states";
 import { Field, useLoad } from "../../components/ui";
-import { NewOutput } from "./NewOutput";
+import { OutputSelect } from "./OutputSelect";
 
 const FORGET = [
   { days: 0, label: "Never" },
@@ -22,7 +22,6 @@ export function JobForm({ job, start }: { job?: Job; start: VersionInput }) {
   const [form, setForm] = useState<VersionInput>({ ...start, note: "" });
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [making, setMaking] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const set = (change: Partial<VersionInput>) => setForm((now) => ({ ...now, ...change }));
@@ -71,22 +70,12 @@ export function JobForm({ job, start }: { job?: Job; start: VersionInput }) {
         />
       </div>
       <div className="form-grid">
-        <Field label="Write the results to" hint="Names and types of the columns must fit">
-          <select
-            value={form.output}
-            onChange={(event) => (event.target.value === "+" ? setMaking(true) : set({ output: event.target.value }))}
-            required
-          >
-            <option value="">Choose a table</option>
-            <option value="+">New table for these results…</option>
-            {tables.data?.map((table) => (
-              <option key={table.name} value={table.name}>
-                {table.name}
-                {table.key_columns.length > 0 && ` (key: ${table.key_columns.join(", ")})`}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <OutputSelect
+          value={form.output}
+          onChange={(output) => set({ output })}
+          tables={tables}
+          plan={() => api.planJob(form.sql)}
+        />
         <Field label="Parallelism" hint="How many slots it uses. Start with 1">
           <input
             type="number"
@@ -124,16 +113,6 @@ export function JobForm({ job, start }: { job?: Job; start: VersionInput }) {
           Cancel
         </button>
       </div>
-      {making && (
-        <NewOutput
-          sql={form.sql}
-          onClose={() => setMaking(false)}
-          onMade={(output) => {
-            void tables.reload().then(() => set({ output }));
-            setMaking(false);
-          }}
-        />
-      )}
     </form>
   );
 }

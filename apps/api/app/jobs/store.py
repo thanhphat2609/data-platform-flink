@@ -4,7 +4,8 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
-from ..db.models import Deployment, Job, JobVersion, StreamTable, utcnow
+from ..batch.store import newest_tasks
+from ..db.models import BatchJob, Deployment, Job, JobVersion, StreamTable, utcnow
 from ..flink.statements import words
 from .status import ACTIVE
 
@@ -55,4 +56,10 @@ def jobs_with(db: Session, table: str) -> list[str]:
     """Names of the jobs whose newest version reads or writes this table."""
     newest, _ = newest_of_each_job(db)
     using = [job_id for job_id, version in newest.items() if table in words(version.sql) | {version.output}]
-    return list(db.scalars(select(Job.name).where(Job.id.in_(using)).order_by(Job.name)))
+    batch = [
+        job_id
+        for job_id, tasks in newest_tasks(db).items()
+        if any(table in words(task["sql"]) | {task["output"]} for task in tasks)
+    ]
+    names = select(Job.name).where(Job.id.in_(using)).union(select(BatchJob.name).where(BatchJob.id.in_(batch)))
+    return sorted(db.scalars(names))

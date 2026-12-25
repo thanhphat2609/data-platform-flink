@@ -1,6 +1,6 @@
 // The pictures in docs/images: make screenshots
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { addOrders, openWorksheet, rows, run, stop } from "./helpers";
+import { addOrders, addShop, openWorksheet, rows, run, stop } from "./helpers";
 
 test.skip(!process.env.SCREENSHOTS, "only for make screenshots");
 test.use({ viewport: { width: 1360, height: 800 }, deviceScaleFactor: 2 });
@@ -28,7 +28,7 @@ for (const theme of ["light", "dark"] as const) {
     await shot("worksheet");
     await stop(page).click();
     await page.goto("/tables/new");
-    await page.getByLabel("Kafka topic").selectOption({ value: "orders" });
+    await page.getByLabel("Kafka topic", { exact: true }).selectOption({ value: "orders" });
     await expect(page.getByLabel("Time column")).toBeVisible();
     await shot("add-table");
 
@@ -38,6 +38,15 @@ for (const theme of ["light", "dark"] as const) {
     await shot("job");
     await page.getByRole("button", { name: "Deploy", exact: true }).click();
     await shot("deploy");
+
+    const { batch, last } = await batchJob(request);
+    await page.goto(`/batch/${batch}/runs/${last}`);
+    await expect(page.getByRole("status").locator(".badge")).toHaveText("Succeeded", { timeout: 90_000 });
+    await shot("batch-run");
+    await page.goto(`/batch/${batch}/edit`);
+    await expect(page.getByRole("status")).toContainText("Next:");
+    await page.waitForTimeout(1000); // the check of the SQL
+    await shot("batch-edit");
   });
 }
 
@@ -45,8 +54,7 @@ for (const theme of ["light", "dark"] as const) {
 async function runningJob(request: APIRequestContext): Promise<string> {
   const [found] = await (await request.get("/api/v1/jobs")).json();
   if (found) return found.id;
-  const post = async (path: string, data: object) =>
-    (await request.post(`/api/v1${path}`, { headers: { "X-Requested-With": "tests" }, data })).json();
+  const post = poster(request);
   const { columns } = await post("/jobs/plan", { sql: SQL });
   const table = { name: "orders_per_city", topic: "orders_per_city", columns, key_columns: ["city"] };
   const topics = await (await request.get("/api/v1/topics")).json();
@@ -57,4 +65,43 @@ async function runningJob(request: APIRequestContext): Promise<string> {
   await post(`/jobs/${id}/versions`, { ...version, sql: SQL, note: "Leave out cancelled orders" });
   await post(`/jobs/${id}/deploy`, { version: 1, start: "earliest" });
   return id;
+}
+
+const poster = (request: APIRequestContext) => async (path: string, data: object) =>
+  (await request.post(`/api/v1${path}`, { headers: { "X-Requested-With": "tests" }, data })).json();
+
+const PER_TIER = `SELECT {{ day }}, c.tier, COUNT(*), SUM(o.amount)
+FROM orders o
+JOIN customers c ON c.customer_id = o.customer_id
+WHERE o.order_time >= {{ start }} AND o.order_time < {{ end }}
+GROUP BY c.tier`;
+
+/** A daily job with four tasks, and one run of it. */
+async function batchJob(request: APIRequestContext): Promise<{ batch: string; last: string }> {
+  await addShop(request);
+  const post = poster(request);
+  const [found] = await (await request.get("/api/v1/batch-jobs")).json();
+  if (found) return { batch: found.id, last: found.last_run.id };
+  const task = (name: string, sql: string, ...depends_on: string[]) => ({
+    name,
+    sql,
+    depends_on,
+    output: "tier_daily",
+  });
+  const only = (where: string) =>
+    `SELECT \`day\`, '${where}', SUM(orders), SUM(revenue) FROM tier_daily WHERE tier = 'gold' GROUP BY \`day\``;
+  const { id } = await post("/batch-jobs", {
+    name: "Daily tiers",
+    description: "Orders and revenue of each customer tier",
+    cron: "0 6 * * *",
+    time_zone: "Asia/Ho_Chi_Minh",
+    tasks: [
+      task("per_tier", PER_TIER),
+      task("best_tier", only("best"), "per_tier"),
+      task("total", only("all"), "per_tier"),
+      task("report", only("report"), "best_tier", "total"),
+    ],
+  });
+  const [{ id: last }] = await post(`/batch-jobs/${id}/runs`, {});
+  return { batch: id, last };
 }

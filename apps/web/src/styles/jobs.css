@@ -33,6 +33,11 @@
   margin-bottom: var(--space-sm);
   font-weight: 600;
 }
+.choices--row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-lg);
+}
 .choices > label:has(input) {
   display: flex;
   gap: var(--space-sm);

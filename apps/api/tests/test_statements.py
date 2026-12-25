@@ -35,6 +35,10 @@ def test_everything_else_is_refused(sql: str) -> None:
         one_select(sql)
 
 
+def test_a_text_at_the_end_stays() -> None:
+    assert one_select("SELECT * FROM a WHERE b = 'x;' ; -- done") == "SELECT * FROM a WHERE b = 'x;'"
+
+
 def test_words_are_the_names_in_the_code() -> None:
     assert words("SELECT `City` FROM orders -- customers\nWHERE a = 'payments'") >= {"city", "orders", "a"}
     assert not words("SELECT 1 -- customers\n, 'payments'") & {"customers", "payments"}

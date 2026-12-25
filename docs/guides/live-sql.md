@@ -4,7 +4,7 @@ Ask questions about Kafka topics, and see the rows change while messages come in
 
 ## Add a table
 
-A table gives a topic names and types. Add it once; then everybody can use it.
+A table gives names and types to a topic, or to a [table of a database](connections.md). Add it once; then everybody can use it.
 
 **Tables → Add a table**, and choose a topic. The platform reads its newest messages (JSON) and fills in the columns. Check them, then save. Flink tests the table before it is saved.
 
