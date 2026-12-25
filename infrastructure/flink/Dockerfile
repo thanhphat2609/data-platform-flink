@@ -52,6 +52,7 @@ RUN sed -i -e 's/%-5p %-60c %x/%-5p [%X{flink-job-id}] %-60c/' -e 's/size.size=1
 # Python, for functions and jobs that users write in it. Flink starts the "python" that it finds first.
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
 COPY requirements.txt /tmp/requirements.txt
+USER root
 RUN set -eu; \
   apt-get update; \
   apt-get install -y --no-install-recommends python3; \
@@ -59,6 +60,7 @@ RUN set -eu; \
   uv venv --python /usr/bin/python3 /opt/python; \
   VIRTUAL_ENV=/opt/python uv pip install --no-cache --no-deps --require-hashes -r /tmp/requirements.txt; \
   cp opt/flink-python-*.jar lib/
+USER flink
 ENV PATH=/opt/python/bin:$PATH
 
 COPY shared.yaml /tmp/shared.yaml
