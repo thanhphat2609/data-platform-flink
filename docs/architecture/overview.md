@@ -12,6 +12,7 @@ flowchart LR
     api --> gl[SQL Gateway<br/>live] --> jl[JobManager<br/>live]
     api --> gj[SQL Gateway<br/>jobs] --> jj[JobManager<br/>jobs]
     api --> rp[Runner<br/>python] --> jp[JobManager<br/>python]
+    api --> cat[Catalog<br/>tables of the lake] --- db
     zk[(ZooKeeper<br/>who leads, which jobs run)]
     jl --- zk
     jj --- zk
@@ -33,6 +34,8 @@ flowchart LR
   kafka[(Kafka)] <--> w1 & w2
   sql[(MySQL, SQL Server)] <--> w1 & w2
   w1 & w2 --> state[(Shared storage<br/>checkpoints, savepoints)]
+  w1 & w2 <--> lake[(The lake<br/>Iceberg tables)]
+  w1 & w2 -. which version is current .-> cat
 ```
 
 The browser talks to the web app only. The API is the one part that talks to Flink, and it decides which SQL may run.
@@ -65,6 +68,12 @@ The live cluster does not save state on purpose. When a cluster does, Flink show
 
 The API looks every few seconds at the runs that are not over. It starts each task whose earlier tasks have succeeded, asks Flink how the running ones are doing, and tries failed ones again. What it knows is in Postgres only, so after a restart it goes on where it was.
 
+## How the lake works
+
+A table of the lake is made of files in shared storage. The catalog says which files belong to its newest version. A job writes new files all the time, and tells the catalog about them when it has saved its state: then all of them count at once. So a reader never sees half of a write, and after a crash no row counts twice.
+
+An [ingestion](../guides/ingestion.md) is a streaming job that the platform writes itself. The API remembers what the source looked like, compares it every minute, and pauses the job when a column is gone or has another type.
+
 ## How Python runs
 
 The cluster **python** has no SQL Gateway. The API sends the code to the *runner*, a container that starts a new process with PyFlink for each piece of work, for at most a minute. That process checks the code, or starts the job. A job takes the code of its functions with it to the workers, where Python runs in processes beside Flink. More: [the guide](../guides/python.md#for-the-data-team).
@@ -91,7 +100,7 @@ The API knows three roles (viewer, editor, admin), and each table and job belong
 | Every | Work |
 |---|---|
 | 5 seconds | Compares its list of jobs with the cluster; starts and watches batch runs; sends new alerts |
-| minute | Takes the numbers of each running job, for the charts |
+| minute | Takes the numbers of each running job, for the charts; compares the sources of ingestions with their copies |
 | hour | Deletes saved state that nobody goes back to |
 
 ## What happens when something breaks
@@ -102,6 +111,7 @@ The API knows three roles (viewer, editor, admin), and each table and job belong
 | The JobManager | It starts again, reads the running jobs from ZooKeeper, and continues them | yes |
 | The master machine | Jobs stop until it is back. Their state is safe in shared storage; the list of running jobs is on the master's disk. People, tables and jobs come back from the [backup](../guides/operations.md#backups) | only the backup |
 | The API | Jobs run on. Live queries stop, and their rows are gone. The rest is in Postgres | partly |
+| The catalog | Jobs that write to the lake fail to save, and try again until it is back | no |
 | Shared storage | Jobs cannot save state, and fail if it stays away | no |
 
 "Continues" means at most the work since the last checkpoint is done again. The other workers need enough free slots for the job.

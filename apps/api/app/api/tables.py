@@ -1,4 +1,4 @@
-"""Tables: Kafka topics, and tables of databases, that SQL can read."""
+"""Tables: Kafka topics, tables of databases and tables of the lake, that SQL can read."""
 
 import asyncio
 from datetime import datetime
@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 
 from ..db.models import Connection, StreamTable
 from ..jobs.store import jobs_with
+from ..lake import tables as lake_tables
 from ..operations.audit import record
+from ..tables.check import check_table
 from ..tables.ddl import DATABASE_TABLE, FIELD, NAME, TOPIC, check_type
 from ..tables.infer import columns_of
 from .deps import Db, Editor, Me, Platform, must_be_theirs
@@ -38,7 +40,8 @@ class Column(BaseModel):
 class TableInput(BaseModel):
     name: str
     description: str = Field("", max_length=500)
-    topic: str | None = None  # this, or the next two
+    lake: bool = False  # this, or the next one, or the next two
+    topic: str | None = None
     connection_id: str | None = None
     database_table: str | None = None
     columns: list[Column] = Field(min_length=1, max_length=500)
@@ -69,8 +72,9 @@ class TableInput(BaseModel):
 
     @model_validator(mode="after")
     def _together(self) -> "TableInput":
-        if (self.topic is None) == (self.connection_id is None or self.database_table is None):
-            raise ValueError("Choose a Kafka topic, or a table of a database")
+        in_database = self.connection_id is not None and self.database_table is not None
+        if [self.lake, self.topic is not None, in_database].count(True) != 1:
+            raise ValueError("Choose a Kafka topic, a table of a database, or the lake")
         if self.topic is None and self.time_column:
             raise ValueError("Only a Kafka topic has a time column")
         types = {column.name: column.type for column in self.columns}
@@ -84,7 +88,7 @@ class TableInput(BaseModel):
 
 
 class NewTable(TableInput):
-    create_topic: bool = False  # for the results of a job: the topic does not exist yet
+    create_topic: bool = False  # for the results of a job: the topic does not exist yet. A lake table is always new
 
 
 class TableOut(TableInput):
@@ -120,17 +124,15 @@ async def create(body: NewTable, me: Editor, db: Db, platform: Platform) -> Tabl
     table = StreamTable(created_by=me.email, team=me.team, **body.model_dump(exclude={"create_topic"}))
     if body.connection_id:
         table.connection = db.get_one(Connection, body.connection_id)
-    await _check(table, platform)
+    if body.lake:
+        await lake_tables.make(platform.catalog, platform.live, platform.ddl, table)
+    else:
+        await check_table(platform.live, platform.ddl, table)
     if body.create_topic and body.topic:
         size = platform.settings.topic_partitions, platform.settings.topic_replication
         await asyncio.to_thread(platform.topics.create, body.topic, *size, bool(body.key_columns))
-    record(
-        db,
-        me,
-        "added",
-        f"table {table.name}",
-        f"topic {body.topic}" if body.topic else f"database table {body.database_table}",
-    )
+    where = "in the lake" if body.lake else f"topic {body.topic}" if body.topic else f"in {body.database_table}"
+    record(db, me, "added", f"table {table.name}", where)
     return _save(table, db)
 
 
@@ -140,22 +142,27 @@ async def change(table_id: str, body: TableInput, me: Editor, db: Db, platform: 
     must_be_theirs(me, table)
     if body.name != table.name:
         raise HTTPException(422, "A table keeps its name, because saved queries use it")
+    if (body.lake or table.lake) and _shape(body) != _shape(TableInput.model_validate(table, from_attributes=True)):
+        raise HTTPException(422, "Only the description of a table in the lake can be changed here")
     _connection_exists(body, db)
     for field, value in body.model_dump().items():
         setattr(table, field, value)
     db.flush()
     db.expire(table, ["connection"])
-    await _check(table, platform)
+    await check_table(platform.live, platform.ddl, table)
     record(db, me, "changed", f"table {table.name}")
     return _save(table, db)
 
 
 @router.delete("/tables/{table_id}", status_code=204)
-def delete(table_id: str, me: Editor, db: Db) -> None:
+async def delete(table_id: str, me: Editor, db: Db, platform: Platform) -> None:
+    """Of a table in the lake, the rows are deleted too. Of others, only the platform forgets them."""
     table = _find(db, table_id)
     must_be_theirs(me, table)
     if users := jobs_with(db, table.name):
         raise HTTPException(409, f"Still used by: {', '.join(users)}. Change or delete these jobs first")
+    if table.lake:
+        await platform.catalog.drop(table.name)
     db.delete(table)
     record(db, me, "deleted", f"table {table.name}")
     db.commit()
@@ -183,11 +190,8 @@ def preview(name: str, _: Me, platform: Platform) -> Preview:
     )
 
 
-async def _check(table: StreamTable, platform: Platform) -> None:
-    """Flink checks the table first, by planning a query on it: CREATE TABLE alone does not find every mistake."""
-    async with platform.live.session() as session:
-        await session.run(platform.ddl.create(table))
-        await session.run(f"EXPLAIN SELECT * FROM `{table.name}`")
+def _shape(table: TableInput) -> dict:
+    return table.model_dump(exclude={"description"})
 
 
 def _connection_exists(body: TableInput, db: Session) -> None:

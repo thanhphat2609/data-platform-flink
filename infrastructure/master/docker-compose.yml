@@ -16,6 +16,8 @@ x-healthcheck: &healthcheck
   timeout: 5s
   retries: 30
 
+include: [catalog.yml]
+
 services:
   node:
     image: ${FLINK_IMAGE}
@@ -222,6 +224,11 @@ services:
       DPF_COOKIE_SECURE: ${COOKIE_SECURE}
       DPF_PUBLIC_URL: ${PUBLIC_URL}
       DPF_REVIEWS: ${REVIEWS}
+      DPF_LAKE_CATALOG: http://${MASTER_HOST}:8181
+      DPF_LAKE_SECRET: ${LAKE_SECRET}
+      DPF_LAKE_LOCATION: ${LAKE_LOCATION}
+      DPF_LAKE_STORAGE: ${LAKE_STORAGE}
+      DPF_LAKE_FILES: ${LAKE_FILES}
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "python", "-c", "import httpx; httpx.get('http://127.0.0.1:8000/api/v1/health').raise_for_status()"]

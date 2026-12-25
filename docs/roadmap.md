@@ -3,7 +3,7 @@
 A self-service platform for Apache Flink: explore with live SQL, then turn a working query into a streaming or batch
 job. It runs on Docker, on one master machine and as many workers as needed.
 
-**Now:** milestones 0 to 5 are built. Next is milestone 6, the Iceberg catalog and ingestion.
+**Now:** milestones 0 to 6 are built. Next is milestone 7, looking after the Iceberg tables.
 
 ## Principles
 
@@ -25,7 +25,7 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 | **3** (built) | **Batch SQL jobs.** Schedules, a graph of tasks, retries; read MySQL and SQL Server directly | A daily job runs after the job it depends on |
 | **4** (built) | **Users and operations.** Roles, approvals, audit log, alerts, metrics | Each person can do only what their role allows |
 | **5** (built) | **PyFlink.** Python functions in SQL, then full jobs, on a cluster of their own | A `.py` job deploys and upgrades like a SQL job |
-| 6 | **Iceberg catalog and ingestion.** One central catalog; Kafka and database changes into tables | A new table is set up in minutes; a breaking schema change pauses safely |
+| **6** (built) | **Iceberg catalog and ingestion.** One central catalog; Kafka and database changes into tables | A new table is set up in minutes; a breaking schema change pauses safely |
 | 7 | **Iceberg maintenance.** Compaction, snapshot expiry, orphan files | Files are merged only when needed, without stopping ingestion |
 | 8 | **Safer releases.** Shadow testing, scaling advice | A new version is tested beside the old one |
 | 9 | **Real VMs on Azure.** One master and two workers | Everything works there, and a third worker joins easily |
@@ -89,6 +89,15 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 - [x] A cluster of its own for them, and a runner that checks and starts them
 - [x] One image with pinned libraries
 
+### 6. Iceberg catalog and ingestion
+
+- [x] One central catalog, with its data in the platform's Postgres and its backup
+- [x] Tables of the lake in worksheets, streaming jobs and batch jobs, as source and as target
+- [x] Streaming jobs that follow every change of a database
+- [x] A short form that copies a topic or a table into the lake; no SQL to write
+- [x] A source that changes: the copy is paused before it is wrong, its team is told, and it goes on where it was
+- [ ] The same on Azure Data Lake Storage (milestone 9)
+
 The other checklists are written when their milestone starts.
 
 ## Known limits
@@ -101,11 +110,16 @@ The other checklists are written when their milestone starts.
 - Backups are on the master's own disk until `BACKUP_DIR` points to shared storage.
 - A result can reach Kafka twice after a crash (at least once). With a key this does no harm.
 
+- The files of the lake are not merged or cleaned yet (milestone 7), so tables that change a lot get slower.
+- Rows of the minute before a copy is paused can have empty values. New columns are not filled for old rows.
+- Everything in the lake is open to everybody who signs in. There are no rights for each table.
+
 ## Not tested yet
 
-- SQL Server as a source and as a target of jobs.
+- SQL Server as a source, as a target, and following its changes.
+- The catalog going away while jobs write.
 - Alerts to a real Slack. The tests use a small server that takes the same message.
-- Real VMs, the firewall between them, and Azure Blob (milestone 9).
+- Real VMs, the firewall between them, and Azure storage (milestone 9).
 - Losing the whole master machine, or the shared storage. The JobManager alone is tested.
 
 ## Maybe later

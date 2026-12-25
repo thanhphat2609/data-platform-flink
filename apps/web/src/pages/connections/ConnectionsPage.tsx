@@ -62,7 +62,10 @@ export function ConnectionsPage() {
                       one.name
                     )}
                   </td>
-                  <td>{KINDS[one.kind].label}</td>
+                  <td>
+                    {KINDS[one.kind].label}
+                    {one.follow && <div className="muted small">Follows changes</div>}
+                  </td>
                   <td>
                     <code>
                       {one.host}:{one.port}

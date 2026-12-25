@@ -24,7 +24,7 @@ export function OutputSelect({ value, onChange, tables, plan }: Props) {
           required
         >
           <option value="">Choose a table</option>
-          <option value="+">New Kafka table for these results…</option>
+          <option value="+">New table for these results…</option>
           {tables.data?.filter(may.change).map((table) => (
             <option key={table.name} value={table.name}>
               {table.name}

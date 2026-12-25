@@ -50,8 +50,9 @@ class Deployer:
         """`old` is the deployment that runs now, if there is one."""
         self._do(job_id, self._replace(new.id, start, old.id if old else None))
 
-    def stop(self, deployment: Deployment, by: str) -> None:
-        self._do(deployment.job_id, self._stop(deployment.id, f"Stopped by {by}"))
+    def stop(self, deployment: Deployment, note: str) -> None:
+        """`note` says who stopped it, or why."""
+        self._do(deployment.job_id, self._stop(deployment.id, note))
 
     async def close(self) -> None:
         """What is under way goes on inside Flink. The watcher finds it after the restart."""

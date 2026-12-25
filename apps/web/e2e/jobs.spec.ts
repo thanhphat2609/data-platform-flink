@@ -30,6 +30,7 @@ test("from a worksheet to a job that is changed, goes back by itself, and is sto
     await page.getByLabel("Write the results to").selectOption("+");
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Table name").fill(RESULTS);
+    await dialog.getByRole("radio", { name: /In Kafka/ }).check();
     await expect(button(page, "Create table")).toBeDisabled(); // rows change later, so it needs a key
     await dialog.getByRole("checkbox", { name: "city" }).check();
     await button(page, "Create table").click();

@@ -1,0 +1,64 @@
+# The catalog of the lake, on the master: which Iceberg tables there are, and which version of each is current.
+
+x-catalog-database: &catalog-database
+  POLARIS_PERSISTENCE_TYPE: relational-jdbc
+  QUARKUS_DATASOURCE_USERNAME: platform
+  QUARKUS_DATASOURCE_PASSWORD: ${DATABASE_PASSWORD}
+  QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/platform?currentSchema=polaris_schema
+
+x-healthcheck: &healthcheck
+  interval: 5s
+  timeout: 5s
+  retries: 30
+
+services:
+  # Its first user. The API makes the place for its data in Postgres, so that comes first. It stays, and does nothing
+  # more: "docker compose up --wait" takes a container that ends for a failure. Not started by the image's own script,
+  # because that one prints the secret.
+  catalog-user:
+    image: apache/polaris-admin-tool:1.9.1
+    network_mode: service:node
+    restart: unless-stopped
+    init: true
+    depends_on:
+      api: { condition: service_healthy }
+    entrypoint: ["sh", "-c"]
+    command:
+      - >
+        java -jar /deployments/polaris-admin-tool.jar bootstrap -r platform -c "platform,platform,$$LAKE_SECRET" &&
+        touch /tmp/done && exec sleep infinity
+    mem_limit: 512m
+    environment:
+      <<: *catalog-database
+      LAKE_SECRET: ${LAKE_SECRET}
+      # It opens a port that nobody uses. Any free one will do: its own choice, 8080, is the web app's.
+      QUARKUS_HTTP_PORT: "0"
+      QUARKUS_HTTP_HOST: 127.0.0.1
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "test", "-f", "/tmp/done"]
+
+  catalog:
+    image: apache/polaris:1.9.1
+    network_mode: service:node
+    restart: unless-stopped
+    depends_on:
+      catalog-user: { condition: service_healthy }
+    mem_limit: 1g
+    environment:
+      <<: *catalog-database
+      JAVA_MAX_MEM_RATIO: "50"
+      POLARIS_REALM_CONTEXT_REALMS: platform
+      # With a fixed key, running jobs stay signed in when the catalog restarts.
+      POLARIS_AUTHENTICATION_TOKEN_BROKER_TYPE: symmetric-key
+      POLARIS_AUTHENTICATION_TOKEN_BROKER_SYMMETRIC_KEY_SECRET: ${LAKE_SECRET}
+      # How it reaches the storage: the first three for S3, the others for Azure.
+      AWS_REGION: ${AWS_REGION:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID:-}
+      AZURE_CLIENT_ID: ${AZURE_CLIENT_ID:-}
+      AZURE_CLIENT_SECRET: ${AZURE_CLIENT_SECRET:-}
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8182/q/health"]

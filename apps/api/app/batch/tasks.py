@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 from ..db.models import BatchJob, Run, StreamTable, TaskRun
 from ..flink.statements import NotAllowed
-from ..jobs.statements import BATCH, Script
+from ..jobs.statements import BATCH, Script, create_tables
 from ..tables.ddl import Ddl
 
 _VALUE = re.compile(r"\{\{\s*(\w*)\s*\}\}")
@@ -62,7 +62,7 @@ def script(
             "table.local-time-zone": job.time_zone,
             "restart-strategy.type": "none",  # the platform tries again itself, and shows each time
         },
-        tables=[ddl.create(table, batch=True) for table in tables],
+        tables=create_tables(ddl, tables, wanted["output"], "batch"),
         sql=fill(wanted["sql"], run.period_start, run.period_end, job.time_zone),
         python="",
         functions=functions,

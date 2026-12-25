@@ -46,3 +46,15 @@
   justify-content: flex-end;
   gap: var(--space-sm);
 }
+.changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin: 0;
+}
+.changes dt {
+  font-weight: 600;
+}
+.changes dd {
+  margin: 2px 0 0;
+}

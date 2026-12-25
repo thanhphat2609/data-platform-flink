@@ -1,11 +1,11 @@
 # Streaming jobs
 
-A job is a query that always runs. It reads from Kafka, and writes its results into a table, which is a Kafka topic too.
+A job is a query that always runs. It reads from Kafka, from databases or from the [lake](ingestion.md), and writes its results into a table.
 
 ## Make one
 
 1. Try the query in a [worksheet](live-sql.md) until the rows are right. Press **Save as job**.
-2. **Write the results to**: choose a table, or **New Kafka table for these results**. The platform takes the columns from your query and creates the topic.
+2. **Write the results to**: choose a table, or **New table for these results**. The platform takes the columns from your query and makes the table: **in the lake**, where all rows are kept, or **in Kafka**, where programs get each row at once.
 3. **Save job**. Flink checks it first. Nothing runs yet. If you are an editor, an admin [looks at it](teams.md#reviews) next.
 4. **Deploy**.
 
@@ -52,6 +52,7 @@ A lost worker needs nothing from you: the job goes on from its last saved state 
 
 - Settings of the API: `DPF_DEPLOY_MAX_SECONDS` (120), `DPF_TOPIC_PARTITIONS` (4), `DPF_TOPIC_REPLICATION` (1; use 3 on a real Kafka).
 - In Kafka's tools the job's reading position is under the group `data-platform-flink-` and the id of the job.
-- After a crash, a result can be written twice. In a table with a key this does no harm.
+- After a crash, a result can reach Kafka twice. In a table with a key this does no harm. In the lake no row counts twice.
+- Rows in the lake are visible after each saved state, every `CHECKPOINT_INTERVAL`.
 - A Kafka partition that is quiet for 60 seconds does not hold back time windows.
 - Charts, alerts and old saved state: [Operations](operations.md).

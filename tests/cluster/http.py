@@ -8,11 +8,12 @@ from collections.abc import Callable
 from typing import Any
 
 
-def call(method: str, url: str, body: dict | None = None) -> dict[str, Any]:
+def call(method: str, url: str, body: dict | None = None, opener: urllib.request.OpenerDirector | None = None) -> Any:
     data = json.dumps(body).encode() if body is not None else None
-    request = urllib.request.Request(url, data=data, method=method, headers={"Content-Type": "application/json"})
+    headers = {"Content-Type": "application/json", "X-Requested-With": "tests"}
+    request = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=20) as answer:
+        with (opener or urllib.request.build_opener()).open(request, timeout=60) as answer:
             return json.loads(answer.read() or b"{}")
     except urllib.error.HTTPError as error:
         raise RuntimeError(f"{method} {url}: {error.code} {error.read().decode()[:2000]}") from error

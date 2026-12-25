@@ -22,6 +22,7 @@ Every file has a small container called `node`. It does nothing but own the netw
 | 8080 | master | The web app and the API |
 | 8081, 8082 | master | Flink's pages: live, jobs |
 | 8083, 8084 | master | SQL Gateway: live, jobs |
+| 8181 | master | The catalog of the lake. Workers must reach it |
 | 8085 | master | Flink's page: python |
 | 8086 | runner | Checks and starts jobs with Python. It has an address of its own |
 | 6131, 6132 | worker | TaskManager live: messages, data |
@@ -54,6 +55,10 @@ The Compose files hold no address, size or password. They read these settings (l
 | `PUBLIC_URL` | The address that people open, for the links in alerts |
 | `REVIEWS` | `true`: an admin approves what editors save |
 | `BACKUP_DIR`, `BACKUPS_TO_KEEP` | Where the daily backups go, and how many stay. On a real master: a folder of the shared storage |
+| `LAKE_LOCATION` | Where the files of the lake go |
+| `LAKE_STORAGE`, `LAKE_FILES` | JSON: what the catalog knows about that storage, and what Flink needs besides. Holds a key |
+| `LAKE_SECRET` | The password of the platform at the catalog. At least 32 characters. The catalog takes it when it starts for the first time |
+| `AWS_…` or `AZURE_…` | How the catalog itself reaches the storage |
 | `COOKIE_SECURE` | `true` with https. `false` only for http on one computer |
 
 ## Versions
@@ -63,6 +68,9 @@ The Compose files hold no address, size or password. They read these settings (l
 | Flink | 2.2.2, Java 17 | The Kafka connector and Iceberg both support it |
 | Kafka connector | 5.1.0-2.2 | Made for Flink 2.2; checked by checksum in the build |
 | JDBC connector | 4.1.0-2.2 | Reads MySQL (driver 9.7.0) and SQL Server (driver 13.6.3) |
+| Iceberg | 1.12.0 | Made for Flink 2.2. Files on S3 and Azure |
+| CDC connectors | 3.7.0-2.2 | Follow the changes of MySQL and SQL Server |
+| Polaris | 1.9.1 | The catalog of the lake |
 | Python, PyFlink | 3.12, 2.2.2 | For Intel and AMD processors only. Docker translates it on others, slowly |
 | ZooKeeper | 3.9.7 | |
 | PostgreSQL | 16 | Holds everything the platform knows |

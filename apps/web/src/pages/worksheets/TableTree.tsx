@@ -43,7 +43,7 @@ export function TableTree({ tables, onInsert, onQuery }: Props) {
                 type="button"
                 className="tree__name"
                 aria-expanded={open === table.name}
-                title={table.description || table.topic || table.database_table || undefined}
+                title={table.description || table.topic || table.database_table || "In the lake"}
                 onClick={() => setOpen(open === table.name ? null : table.name)}
               >
                 <ChevronRight size={14} aria-hidden="true" />

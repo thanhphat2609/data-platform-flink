@@ -10,7 +10,7 @@ from ..functions.store import code_of
 from ..tables.ddl import Ddl
 from . import store
 from .engines import Engines
-from .statements import BATCH, Query, Script
+from .statements import BATCH, Query, Script, create_tables
 
 _CHANGES = re.compile(r"changelogMode=\[([A-Z,]*)\]")
 _MUST_REPLACE = "doesn't support consuming"
@@ -46,7 +46,7 @@ async def check(engines: Engines, ddl: Ddl, db: Session, query: Query, output: s
 def _script(ddl: Ddl, db: Session, query: Query, output: str, batch: bool) -> Script:
     return Script(
         settings=BATCH if batch else {},
-        tables=[ddl.create(table, batch=batch) for table in store.tables_of(db, query, output)],
+        tables=create_tables(ddl, store.tables_of(db, query, output), output, "batch" if batch else "stream"),
         sql=query.sql,
         python=query.python,
         functions=code_of(db, query.functions),

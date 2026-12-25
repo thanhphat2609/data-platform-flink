@@ -31,7 +31,8 @@ export interface Column {
 export interface TableInput {
   name: string;
   description: string;
-  topic: string | null; // this, or the next two
+  lake: boolean; // this, or the next one, or the next two
+  topic: string | null;
   connection_id: string | null;
   database_table: string | null;
   columns: Column[];
@@ -184,6 +185,7 @@ export interface ConnectionInput {
   database: string;
   username: string;
   tls: "verify" | "trust";
+  follow: boolean; // streaming jobs follow the changes of its tables
 }
 export interface Connection extends ConnectionInput {
   id: string;

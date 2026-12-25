@@ -77,7 +77,7 @@ async def stop(job_id: str, me: Editor, db: Db, platform: Platform) -> JobOut:
     if not past or past[0].status not in ACTIVE or not past[0].flink_job_id:
         raise HTTPException(409, "The job does not run")
     try:
-        platform.deployer.stop(past[0], me.email)
+        platform.deployer.stop(past[0], f"Stopped by {me.email}")
     except Busy as error:
         raise HTTPException(409, str(error)) from error
     record(db, me, "stopped", f"job {job.name}")

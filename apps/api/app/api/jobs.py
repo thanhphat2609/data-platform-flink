@@ -85,18 +85,20 @@ class CodeAndOutput(Code):
 @router.get("")
 def list_jobs(_: Me, db: Db) -> list[JobLine]:
     versions, deployments = store.newest_of_each_job(db)
-    return [_line(job, versions[job.id], deployments.get(job.id)) for job in db.scalars(select(Job).order_by(Job.name))]
+    return [
+        job_line(job, versions[job.id], deployments.get(job.id)) for job in db.scalars(select(Job).order_by(Job.name))
+    ]
 
 
 @router.post("", status_code=201)
 async def create(body: JobInput, me: Editor, db: Db, platform: Platform) -> JobOut:
     if db.scalar(select(Job).where(Job.name == body.name)):
         raise HTTPException(409, f"There is already a job {body.name}")
-    query = await _must_work(body, me, db, platform)
+    query = await must_work(body, me, db, platform)
     job = Job(name=body.name, description=body.description, team=me.team, created_by=me.email)
     db.add(job)
     db.flush()
-    _add_version(db, job, body, query, me, platform)
+    save_version(db, job, body, query, me, platform)
     return job_out(db, job, platform)
 
 
@@ -128,8 +130,8 @@ def read(job_id: str, _: Me, db: Db, platform: Platform) -> JobOut:
 async def add_version(job_id: str, body: VersionInput, me: Editor, db: Db, platform: Platform) -> JobOut:
     job = find_job(db, job_id)
     must_be_theirs(me, job)
-    query = await _must_work(body, me, db, platform)
-    _add_version(db, job, body, query, me, platform)
+    query = await must_work(body, me, db, platform)
+    save_version(db, job, body, query, me, platform)
     return job_out(db, job, platform)
 
 
@@ -155,14 +157,14 @@ def find_job(db: Session, job_id: str) -> Job:
 def job_out(db: Session, job: Job, platform: Platform) -> JobOut:
     versions, deployments = store.versions(db, job.id), store.deployments(db, job.id)
     return JobOut(
-        **_line(job, versions[0], deployments[0] if deployments else None).model_dump(),
+        **job_line(job, versions[0], deployments[0] if deployments else None).model_dump(),
         versions=versions,
         deployments=deployments,
         busy=platform.deployer.is_busy(job.id),
     )
 
 
-def _line(job: Job, version: JobVersion, deployment: Deployment | None) -> JobLine:
+def job_line(job: Job, version: JobVersion, deployment: Deployment | None) -> JobLine:
     return JobLine(
         id=job.id,
         name=job.name,
@@ -174,7 +176,7 @@ def _line(job: Job, version: JobVersion, deployment: Deployment | None) -> JobLi
     )
 
 
-async def _must_work(body: VersionInput, me: User, db: Session, platform: Platform) -> Query:
+async def must_work(body: VersionInput, me: User, db: Session, platform: Platform) -> Query:
     """A version that Flink refuses is not saved. FlinkError becomes the answer 422."""
     may_write_to(db, me, body.output)
     query = body.query(db)
@@ -188,8 +190,12 @@ def may_write_to(db: Session, me: User, output: str) -> None:
         must_be_theirs(me, table)
 
 
-def _add_version(db: Session, job: Job, body: VersionInput, query: Query, me: User, platform: Platform) -> None:
-    fields = {**body.model_dump(include=set(VersionInput.model_fields)), "functions": query.functions}
+def save_version(db: Session, job: Job, body: VersionInput, query: Query, me: User, platform: Platform) -> None:
+    fields = {
+        **body.model_dump(include=set(VersionInput.model_fields)),
+        "functions": query.functions,
+        "output_columns": store.columns_of(db, body.output),
+    }
     version = store.add_version(db, job, created_by=me.email, **fields, **first_review(me, platform.settings))
     record(db, me, "saved", f"job {job.name}", ": ".join(filter(None, [f"version {version.number}", version.note])))
     db.commit()

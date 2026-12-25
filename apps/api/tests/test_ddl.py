@@ -2,9 +2,11 @@ import pytest
 
 from app.connections.secrets import Secrets
 from app.db.models import Connection, StreamTable
+from app.lake.options import Lake
 from app.tables.ddl import Ddl, check_type
 
-DDL = Ddl("kafka:9092", Secrets("a key for the tests"))
+LAKE = Lake("http://master:8181", "a-secret", {"io-impl": "S3FileIO"})
+DDL = Ddl("kafka:9092", Secrets("a key for the tests"), LAKE)
 TABLE = StreamTable(
     name="orders",
     topic="shop.orders",
@@ -50,7 +52,7 @@ def test_read_from_some_time_ago(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_a_batch_job_reads_a_topic_from_start_to_end() -> None:
-    statement = DDL.create(TABLE, "latest", batch=True)
+    statement = DDL.create(TABLE, "latest", use="batch")
     assert "'scan.startup.mode' = 'earliest-offset'" in statement
     assert "'scan.bounded.mode' = 'latest-offset'" in statement
 
@@ -94,3 +96,38 @@ def test_types(text: str) -> None:
 def test_a_type_cannot_break_out(text: str) -> None:
     with pytest.raises(ValueError):
         check_type(text)
+
+
+def test_only_a_streaming_job_follows_a_database() -> None:
+    password = DDL.secrets.lock("secret")
+    shop = Connection(
+        kind="mysql", host="db", port=33, database="shop", username="me", password=password, tls="trust", follow=True
+    )
+    table = StreamTable(
+        name="t", connection=shop, database_table="a$b", columns=[{"name": "id", "type": "INT"}], key_columns=["id"]
+    )
+    followed = DDL.create(table, use="stream")
+    assert "'connector' = 'mysql-cdc'" in followed
+    assert "'table-name' = 'a\\$b'" in followed, "the connector reads the name as a pattern"
+    for use in ("live", "batch"):
+        assert "'connector' = 'jdbc'" in DDL.create(table, use=use)
+    table.key_columns = []
+    assert "'connector' = 'jdbc'" in DDL.create(table, use="stream"), "without a key there is nothing to follow"
+    shop.kind, table.key_columns, table.database_table = "sqlserver", ["id"], "dbo.t"
+    followed = DDL.create(table, use="stream")
+    assert "'connector' = 'sqlserver-cdc'" in followed
+    assert "'table-name' = 'dbo.t'" in followed
+
+
+def test_a_table_of_the_lake() -> None:
+    table = StreamTable(name="t", lake=True, columns=[{"name": "id", "type": "INT"}], key_columns=[])
+    once = DDL.create(table)
+    assert "'uri' = 'http://master:8181/api/catalog'" in once
+    assert "'credential' = 'platform:a-secret'" in once
+    assert "'io-impl' = 'S3FileIO'" in once
+    assert "streaming" not in once
+    assert "'starting-strategy' = 'TABLE_SCAN_THEN_INCREMENTAL'" in DDL.create(table, "earliest", use="stream")
+    assert "'starting-strategy' = 'INCREMENTAL_FROM_LATEST_SNAPSHOT'" in DDL.create(table, "latest", use="stream")
+    assert "'start-snapshot-timestamp' = " in DDL.create(table, "1h", use="stream")
+    table.key_columns = ["id"]
+    assert "streaming" not in DDL.create(table, use="stream"), "Flink cannot follow rows that are replaced"

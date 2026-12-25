@@ -4,8 +4,13 @@ import { Dialog } from "../../components/Dialog";
 import { ErrorBanner, Loading } from "../../components/states";
 import { Field } from "../../components/ui";
 import { KeyPicker } from "../tables/KeyPicker";
+import { NEW_TABLE } from "../tables/newTable";
 
 const NAME = /^[a-z][a-z0-9_]{0,62}$/;
+const WHERE = [
+  { value: "lake", label: "In the lake", hint: "Keeps all rows. For reports, other jobs and other tools" },
+  { value: "topic", label: "In Kafka", hint: "A new topic. For programs that need each row at once" },
+] as const;
 
 interface Props {
   plan: () => Promise<Plan>; // the columns of the query
@@ -13,10 +18,11 @@ interface Props {
   onClose: () => void;
 }
 
-/** Make a table and its Kafka topic from the columns of a query. */
+/** Make a table from the columns of a query: in the lake, or as a Kafka topic. */
 export function NewOutput({ plan: ask, onMade, onClose }: Props) {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [name, setName] = useState("");
+  const [where, setWhere] = useState<"lake" | "topic">("lake");
   const [key, setKey] = useState<string[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -30,18 +36,8 @@ export function NewOutput({ plan: ask, onMade, onClose }: Props) {
     setBusy(true);
     setError(null);
     try {
-      await api.createTable({
-        name,
-        description: "",
-        topic: name,
-        connection_id: null,
-        database_table: null,
-        columns: plan!.columns,
-        time_column: null,
-        late_seconds: 5,
-        key_columns: key,
-        create_topic: true,
-      });
+      const place = where === "topic" ? { topic: name, create_topic: true } : { lake: true };
+      await api.createTable({ ...NEW_TABLE, name, columns: plan!.columns, key_columns: key, ...place });
       onMade(name);
     } catch (failure) {
       setError(failure);
@@ -57,9 +53,21 @@ export function NewOutput({ plan: ask, onMade, onClose }: Props) {
         {!plan && !error && <Loading what="the columns of the query" />}
         {plan && (
           <>
-            <Field label="Table name" hint="Small letters, digits and _. A Kafka topic with this name is created too">
+            <Field label="Table name" hint="Small letters, digits and _">
               <input className="mono" value={name} onChange={(event) => setName(event.target.value)} maxLength={63} />
             </Field>
+            <fieldset className="choices">
+              <legend>Where</legend>
+              {WHERE.map(({ value, label, hint }) => (
+                <label key={value}>
+                  <input type="radio" name="where" checked={where === value} onChange={() => setWhere(value)} />
+                  <span>
+                    {label}
+                    <span className="muted small">{hint}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
             <p className="small">
               Columns:{" "}
               {plan.columns.map((column) => (
