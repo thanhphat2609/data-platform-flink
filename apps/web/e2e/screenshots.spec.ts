@@ -37,7 +37,9 @@ for (const theme of ["light", "dark"] as const) {
     await page.getByLabel("Values").fill("130.5\n12\nnull");
     await page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(page.getByRole("row", { name: "size_of(12)" })).toBeVisible();
-    await page.screenshot({ path: `../../docs/images/function-${theme}.png`, fullPage: true });
+    await page.setViewportSize({ width: 1360, height: 1060 }); // the results are below the form
+    await shot("function");
+    await page.setViewportSize({ width: 1360, height: 800 });
 
     const job = await runningJob(request);
     await page.goto(`/jobs/${job}`);
@@ -62,7 +64,7 @@ for (const theme of ["light", "dark"] as const) {
 
     await troubles(request, page);
     await page.goto("/operations");
-    await expect(page.getByRole("cell", { name: "Failed" })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole("cell", { name: "Failed", exact: true }).first()).toBeVisible({ timeout: 60_000 });
     await shot("operations");
     await page.goto("/reviews");
     await expect(page.getByRole("article")).toBeVisible();
