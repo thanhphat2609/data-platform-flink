@@ -13,10 +13,12 @@ import { Deployments } from "./Deployments";
 import { JobFacts } from "./JobFacts";
 import { JobLog } from "./JobLog";
 import { Metrics } from "./Metrics";
+import { TestDialog } from "./TestDialog";
+import { Trials } from "./Trials";
 import { useJob } from "./useJob";
 import { Versions } from "./Versions";
 
-const TABS = ["Versions", "Metrics", "Deployments", "Log"] as const;
+const TABS = ["Versions", "Tests", "Metrics", "Deployments", "Log"] as const;
 
 export function JobPage() {
   const id = useParams().id!;
@@ -25,6 +27,7 @@ export function JobPage() {
   const { job, error, reload, failure, active, deploy, stop } = useJob(id);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Versions");
   const [deploying, setDeploying] = useState<number | null>(null); // the version in the dialog
+  const [testing, setTesting] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   if (!job) return error ? <ErrorBanner error={error} onRetry={() => void reload()} /> : <Loading what="the job" />;
@@ -99,8 +102,16 @@ export function JobPage() {
         ))}
       </div>
       <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {tab === "Versions" && <Versions job={job} active={active} onDeploy={mine ? setDeploying : undefined} />}
-        {tab === "Metrics" && <Metrics job={id} />}
+        {tab === "Versions" && (
+          <Versions
+            job={job}
+            active={active}
+            onDeploy={mine ? setDeploying : undefined}
+            onTest={mine ? setTesting : undefined}
+          />
+        )}
+        {tab === "Tests" && <Trials job={id} mine={mine} />}
+        {tab === "Metrics" && <Metrics job={id} mine={mine} />}
         {tab === "Deployments" && <Deployments deployments={job.deployments} />}
         {tab === "Log" && <JobLog key={deployment?.id} load={() => api.jobLog(id)} />}
       </div>
@@ -113,6 +124,17 @@ export function JobPage() {
           onDeploy={(input) => {
             setDeploying(null);
             void deploy(input);
+          }}
+        />
+      )}
+      {testing !== null && (
+        <TestDialog
+          job={job}
+          version={testing}
+          onClose={() => setTesting(null)}
+          onStarted={() => {
+            setTesting(null);
+            setTab("Tests");
           }}
         />
       )}

@@ -1,4 +1,4 @@
-"""Wait for a job on the cluster: until there is room, until it is healthy, until it is over."""
+"""Wait for a job on the cluster: until there is room, until it is healthy, until it has ended."""
 
 import asyncio
 import re
@@ -9,7 +9,6 @@ from ..flink.jobmanager import JobManager, SavedState, UnknownJob
 _LOOK_EVERY = 1.0
 _LOOKS_FOR_SLOTS = 10  # the slots of a job that has just stopped are free some seconds later
 _OTHER_STATE = re.compile("state serializer|StateMigrationException|Failed to rollback to checkpoint/savepoint")
-_OVER = {"FAILED", "CANCELED", "FINISHED"}
 
 
 async def wait_for_slots(cluster: JobManager, wanted: int) -> None:
@@ -31,7 +30,7 @@ async def wait_until_healthy(cluster: JobManager, job_id: str) -> SavedState:
         job = next((job for job in await cluster.jobs() if job.id == job_id), None)
         if error := await _error(cluster, job_id):
             raise FlinkError(error)
-        if job and job.state in _OVER:
+        if job and job.over:
             raise FlinkError("It ended by itself. A streaming job needs a source without an end")
         if job and job.all_tasks_run:
             if not asked:
@@ -42,8 +41,21 @@ async def wait_until_healthy(cluster: JobManager, job_id: str) -> SavedState:
         await asyncio.sleep(_LOOK_EVERY)
 
 
+async def wait_until_finished(cluster: JobManager, job_id: str) -> None:
+    """For a job whose input has an end. Any failure counts."""
+    while True:
+        job = next((job for job in await cluster.jobs() if job.id == job_id), None)
+        if error := await _error(cluster, job_id):
+            raise FlinkError(error)
+        if job and job.over:
+            if job.state != "FINISHED":
+                raise FlinkError("It was stopped outside of the platform")
+            return
+        await asyncio.sleep(_LOOK_EVERY)
+
+
 async def wait_until_over(cluster: JobManager, job_id: str) -> None:
-    while any(job.id == job_id and job.state not in _OVER for job in await cluster.jobs()):
+    while any(job.id == job_id and not job.over for job in await cluster.jobs()):
         await asyncio.sleep(_LOOK_EVERY)
 
 

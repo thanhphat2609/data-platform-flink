@@ -37,6 +37,7 @@ class FakeCluster:
     slots: int = 4
     broken: dict[str, str] = field(default_factory=dict)  # text in an INSERT → the error its job gets
     refuse_savepoint: str = ""
+    misfit: str = ""  # the error of a job that starts from saved state
     slow: bool = False  # batch jobs go on until the test ends them; else they are over at once
     jobs: dict[str, FakeJob] = field(default_factory=dict)
     log: str = ""
@@ -55,11 +56,15 @@ class FakeCluster:
         job_id = uuid4().hex
         job = FakeJob(settings["pipeline.name"], settings.get("execution.state-recovery.path"))
         batch = settings.get("execution.runtime-mode") == "batch"
-        if batch and not self.slow:
+        # A test of a version reads a part of its input, and then the same without an end from a saved state.
+        ends = batch or (job.name.startswith("test of") and not job.started_from)
+        if ends and not self.slow:
             job.state = "FINISHED"
         for text, error in self.broken.items():
             if text in statement:
                 job.state, job.error = "FAILED" if batch else "RESTARTING", error
+        if self.misfit and job.started_from:
+            job.state, job.error = "RESTARTING", self.misfit
         self.jobs[job_id] = job
         return job_id
 
@@ -95,6 +100,8 @@ class FakeCluster:
         elif rest == "stop":
             if not self.refuse_savepoint:
                 job.state = "FINISHED"
+            return httpx.Response(202, json={"request-id": "1"})
+        elif rest == "savepoints":
             return httpx.Response(202, json={"request-id": "1"})
         elif rest.startswith("savepoints/"):
             failed = {"failure-cause": {"stack-trace": TRACE.format(self.refuse_savepoint)}}

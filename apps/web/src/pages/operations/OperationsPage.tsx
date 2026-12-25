@@ -5,6 +5,7 @@ import { ErrorBanner } from "../../components/states";
 import { StatusBadge } from "../../components/StatusBadge";
 import { PageHeader, useLoad } from "../../components/ui";
 import { ago, exact, plural } from "../../format";
+import { JobSizes } from "./JobSizes";
 
 /** Is everything all right? If not: what, whose, and where to look. */
 export function OperationsPage() {
@@ -54,6 +55,7 @@ export function OperationsPage() {
           </table>
         </div>
       )}
+      <JobSizes />
       <h2>Alerts</h2>
       {alerts.data?.length === 0 && <p className="muted">None yet. A job that fails is written down here.</p>}
       {alerts.data && alerts.data.length > 0 && (

@@ -14,6 +14,7 @@ from ..functions.store import code_of
 from ..jobs import store
 from ..jobs.reviews import APPROVED, REFUSED, WAITING
 from ..operations.audit import record
+from ..trials import store as trial_store
 from .deps import Admin, Db
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
@@ -32,6 +33,7 @@ class Review(BaseModel):
     created_at: datetime
     before: str  # the version that was approved last, as one text. Empty if there is none
     after: str
+    tested: str | None  # what the last test of it has shown. None: there was none
 
 
 class Decision(BaseModel):
@@ -93,6 +95,7 @@ def _review(db: Session, kind: Kind, job: Job | BatchJob, versions: list[Any]) -
         created_at=new.created_at,
         before=_as_text(db, before) if before else "",
         after=_as_text(db, new),
+        tested=trial_store.last_words(db, job.id, new.number) if kind == "job" else None,
     )
 
 

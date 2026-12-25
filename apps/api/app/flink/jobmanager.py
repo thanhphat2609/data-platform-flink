@@ -29,6 +29,10 @@ class RunningJob(BaseModel):
     tasks: dict[str, int]
 
     @property
+    def over(self) -> bool:
+        return self.state in ("FAILED", "CANCELED", "FINISHED")
+
+    @property
     def all_tasks_run(self) -> bool:
         """A job also says RUNNING while its tasks wait for slots."""
         return self.state == "RUNNING" and self.tasks["running"] + self.tasks["finished"] == self.tasks["total"]
@@ -61,11 +65,21 @@ class JobManager:
         await self._call("POST", f"/jobs/{job_id}/checkpoints", {"checkpointType": "CONFIGURED"})
 
     async def start_stop(self, job_id: str) -> str:
-        """Save the state, then stop. Gives an id to ask `stopped_at` with."""
+        """Save the state, then stop. Gives an id to ask `saved_at` with."""
         return (await self._call("POST", f"/jobs/{job_id}/stop", {"drain": False}))["request-id"]
 
-    async def stopped_at(self, job_id: str, request_id: str) -> str | None:
-        """The path of the saved state, or None while it is being saved."""
+    async def start_copy(self, job_id: str) -> str:
+        """Save the state while the job goes on. Gives an id to ask `saved_at` with."""
+        return (await self._call("POST", f"/jobs/{job_id}/savepoints", {"cancel-job": False}))["request-id"]
+
+    async def saved_at(self, job_id: str, request_id: str) -> str:
+        """Waits until the state is saved, and gives its path."""
+        while (path := await self._saved_at(job_id, request_id)) is None:
+            await asyncio.sleep(0.5)
+        return path
+
+    async def _saved_at(self, job_id: str, request_id: str) -> str | None:
+        """None while it is being saved."""
         answer = await self._call("GET", f"/jobs/{job_id}/savepoints/{request_id}")
         if answer["status"]["id"] != "COMPLETED":
             return None

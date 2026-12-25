@@ -8,10 +8,11 @@ interface Props {
   job: Job;
   active: boolean;
   onDeploy?: (version: number) => void;
+  onTest?: (version: number) => void;
 }
 
 /** Every version with its code. The open one is the newest at first. */
-export function Versions({ job, active, onDeploy }: Props) {
+export function Versions({ job, active, onDeploy, onTest }: Props) {
   const [open, setOpen] = useState(job.newest_version.number);
   const version = job.versions.find(({ number }) => number === open) ?? job.newest_version;
   const functions = Object.entries(version.functions);
@@ -48,6 +49,11 @@ export function Versions({ job, active, onDeploy }: Props) {
               </span>
             ))}
           </span>
+          {onTest && (
+            <button className="btn btn--ghost" type="button" onClick={() => onTest(version.number)}>
+              Test version {version.number}
+            </button>
+          )}
           {onDeploy && version.review === "approved" && version.number !== running && (
             <button
               className="btn btn--ghost"

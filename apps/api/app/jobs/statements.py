@@ -73,17 +73,11 @@ def flink_name(job: Job, deployment: Deployment) -> str:
 
 
 def script(
-    job: Job,
-    version: JobVersion,
-    deployment: Deployment,
-    tables: list[StreamTable],
-    functions: dict[str, str],
-    state_path: str | None,
-    read_from: ReadFrom,
-    ddl: Ddl,
+    name: str, version: JobVersion, tables: list[str], functions: dict[str, str], state_path: str | None = None
 ) -> Script:
+    """`tables` are CREATE TABLE statements. The name shows up in Flink."""
     settings = {
-        "pipeline.name": flink_name(job, deployment),
+        "pipeline.name": name,
         "parallelism.default": str(version.parallelism),
         "table.exec.state.ttl": f"{version.forget_after_days} d",
         # Without this, one quiet Kafka partition holds back every time window.
@@ -93,7 +87,7 @@ def script(
         settings["execution.state-recovery.path"] = state_path
     return Script(
         settings=settings,
-        tables=create_tables(ddl, tables, version.output, "stream", read_from, f"data-platform-flink-{job.id}"),
+        tables=tables,
         sql=version.sql,
         python=version.python,
         functions=functions,

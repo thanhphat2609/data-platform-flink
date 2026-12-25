@@ -16,6 +16,7 @@ from ..jobs.reviews import first_review
 from ..jobs.statements import Query
 from ..jobs.status import ACTIVE
 from ..operations.audit import record
+from ..trials import store as trial_store
 from .code import Check, Code, ValidCode, checked
 from .deps import Db, Editor, Me, Platform, must_be_theirs
 
@@ -142,6 +143,8 @@ def delete(job_id: str, me: Editor, db: Db) -> None:
     newest = store.deployments(db, job_id, 1)
     if newest and newest[0].status in ACTIVE:
         raise HTTPException(409, "Stop the job first")
+    if trial_store.open_one(db, job_id):
+        raise HTTPException(409, "A version of it is being tested. Stop the test first")
     forget_job(db, job)
     record(db, me, "deleted", f"job {job.name}")
     db.commit()

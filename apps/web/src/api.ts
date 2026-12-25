@@ -78,6 +78,10 @@ export const api = {
   deployJob: (id: string, deploy: T.DeployInput) => call<T.Job>("POST", `/jobs/${id}/deploy`, deploy),
   stopJob: (id: string) => call<T.Job>("POST", `/jobs/${id}/stop`),
   jobLog: (id: string) => call<{ lines: string[] }>("GET", `/jobs/${id}/log`),
+  trials: (id: string) => call<O.Trial[]>("GET", `/jobs/${id}/trials`),
+  startTrial: (id: string, version: number, read_from: T.ReadFrom) =>
+    call<O.Trial>("POST", `/jobs/${id}/trials`, { version, read_from }),
+  stopTrial: (id: string) => call<O.Trial>("POST", `/jobs/${id}/trials/stop`),
   planJob: ({ sql, python }: T.Code) => call<T.Plan>("POST", "/jobs/plan", { sql, python }),
   checkJob: ({ sql, python }: T.Code, output: string) =>
     call<{ problem: T.Problem | null }>("POST", "/jobs/check", { sql, python, output }),
@@ -134,6 +138,7 @@ export const api = {
   jobsCluster: () => call<O.Cluster>("GET", "/cluster/jobs"),
   pythonCluster: () => call<O.Cluster>("GET", "/cluster/python"),
   samples: (job: string, hours: number) => call<O.Sample[]>("GET", `/jobs/${job}/samples?hours=${hours}`),
+  advice: () => call<O.JobAdvice[]>("GET", "/advice"),
   trouble: () => call<O.Trouble[]>("GET", "/trouble"),
   alerts: () => call<O.Alert[]>("GET", "/alerts"),
   alertChannels: () => call<O.AlertChannel[]>("GET", "/alert-channels"),

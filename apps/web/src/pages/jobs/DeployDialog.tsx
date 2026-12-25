@@ -1,8 +1,8 @@
 import { useState } from "react";
-import type { DeployInput, Job, ReadFrom } from "../../api";
+import { api, type DeployInput, type Job, type ReadFrom } from "../../api";
 import { Dialog } from "../../components/Dialog";
 import { ReadFromSelect } from "../../components/ReadFromSelect";
-import { Field } from "../../components/ui";
+import { Field, useLoad } from "../../components/ui";
 import { exact } from "../../format";
 
 interface Props {
@@ -19,6 +19,8 @@ export function DeployDialog({ job, version: first, active, onDeploy, onClose }:
   const [keep, setKeep] = useState(saved.length > 0);
   const [stateOf, setStateOf] = useState(saved[0]?.id);
   const [from, setFrom] = useState<ReadFrom>("earliest");
+  const trials = useLoad(() => api.trials(job.id));
+  const last = trials.data?.find((trial) => trial.version === version);
   const deploy = () =>
     onDeploy(keep ? { version, start: "state", state_of: stateOf } : { version, start: from, state_of: undefined });
   return (
@@ -37,6 +39,9 @@ export function DeployDialog({ job, version: first, active, onDeploy, onClose }:
               ))}
           </select>
         </Field>
+        {trials.data && (
+          <p className="small">{last ? `Its last test: ${last.words}.` : "This version has not been tested."}</p>
+        )}
         <fieldset className="choices">
           <legend>Start</legend>
           <label>
