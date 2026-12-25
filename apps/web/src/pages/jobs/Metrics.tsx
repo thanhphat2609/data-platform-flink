@@ -3,6 +3,7 @@ import { api } from "../../api";
 import { LineChart } from "../../components/LineChart";
 import { ErrorBanner, Loading } from "../../components/states";
 import { useLoad } from "../../components/ui";
+import { SizeAdvice } from "./SizeAdvice";
 
 const RANGES = [
   { hours: 1, label: "Last hour" },
@@ -11,10 +12,11 @@ const RANGES = [
 ];
 
 /** How fast the job is, how far behind, and how busy. */
-export function Metrics({ job }: { job: string }) {
+export function Metrics({ job, mine }: { job: string; mine: boolean }) {
   const [hours, setHours] = useState(1);
   return (
     <>
+      <SizeAdvice job={job} mine={mine} />
       <div className="range" role="group" aria-label="Time">
         {RANGES.map((range) => (
           <button

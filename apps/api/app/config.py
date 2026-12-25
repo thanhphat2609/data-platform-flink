@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     deploy_max_seconds: int = 120
     watch_every_seconds: float = 5
 
+    # Tests of a version beside the one that runs.
+    trial_max_seconds: int = 600  # for each of the two versions
+    trial_max_rows: int = 200_000  # written by one version. They are compared in the memory of this server
+
     # A version that an editor saves runs only after an admin has approved it.
     reviews: bool = True
 

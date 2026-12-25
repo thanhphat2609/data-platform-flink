@@ -1,6 +1,6 @@
 // The pictures in docs/images: make screenshots
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { addOrders, addShop, openWorksheet, rows, run, SHOP, stop } from "./helpers";
+import { addOrders, addShop, openWorksheet, poster, rows, run, SHOP, stop } from "./helpers";
 
 test.skip(!process.env.SCREENSHOTS, "only for make screenshots");
 test.use({ viewport: { width: 1360, height: 800 }, deviceScaleFactor: 2 });
@@ -49,6 +49,11 @@ for (const theme of ["light", "dark"] as const) {
     await shot("deploy");
 
     await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /^Version 2/ }).click();
+    await page.getByRole("button", { name: "Test version 2" }).click();
+    await page.getByRole("button", { name: "Start the test" }).click();
+    await expect(page.locator("details .badge").first()).toHaveText("Finished", { timeout: 60_000 });
+    await shot("test");
     await page.getByRole("tab", { name: "Metrics" }).click();
     await expect(page.getByRole("img", { name: /^Rows per second/ })).toBeVisible({ timeout: 100_000 });
     await shot("metrics");
@@ -102,9 +107,6 @@ async function runningJob(request: APIRequestContext): Promise<string> {
   await post(`/jobs/${id}/deploy`, { version: 1, start: "earliest" });
   return id;
 }
-
-const poster = (request: APIRequestContext) => async (path: string, data: object) =>
-  (await request.post(`/api/v1${path}`, { headers: { "X-Requested-With": "tests" }, data })).json();
 
 const named = async (request: APIRequestContext, kind: string, name: string) =>
   (await (await request.get(`/api/v1/${kind}`)).json()).find((one: { name: string }) => one.name === name);

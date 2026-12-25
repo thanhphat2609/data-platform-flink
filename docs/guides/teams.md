@@ -19,7 +19,7 @@ After 10 wrong passwords, an email must wait 15 minutes.
 
 When an editor saves a job, the version **waits for a review**. It cannot run yet, and a version that was approved before goes on running.
 
-1. An admin opens *Operate → Reviews* and sees what is different from the version that was approved last.
+1. An admin opens *Operate → Reviews* and sees what is different from the version that was approved last, and what its last [test](streaming-jobs.md#test-it-first) has shown.
 2. **Approve**, or write a comment and **Send back**. The comment is shown on the page of the job.
 3. A streaming job is now deployed by its team. A batch job uses the new version from its next run.
 

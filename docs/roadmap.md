@@ -3,7 +3,7 @@
 A self-service platform for Apache Flink: explore with live SQL, then turn a working query into a streaming or batch
 job. It runs on Docker, on one master machine and as many workers as needed.
 
-**Now:** milestones 0 to 7 are built. Next is milestone 8, safer releases.
+**Now:** milestones 0 to 8 are built. Next is milestone 9, real VMs on Azure.
 
 ## Principles
 
@@ -27,7 +27,7 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 | **5** (built) | **PyFlink.** Python functions in SQL, then full jobs, on a cluster of their own | A `.py` job deploys and upgrades like a SQL job |
 | **6** (built) | **Iceberg catalog and ingestion.** One central catalog; Kafka and database changes into tables | A new table is set up in minutes; a breaking schema change pauses safely |
 | **7** (built) | **Iceberg maintenance.** Compaction, snapshot expiry, orphan files | Files are merged only when needed, without stopping ingestion |
-| 8 | **Safer releases.** Shadow testing, scaling advice | A new version is tested beside the old one |
+| **8** (built) | **Safer releases.** Shadow testing, scaling advice | A new version is tested beside the old one |
 | 9 | **Real VMs on Azure.** One master and two workers | Everything works there, and a third worker joins easily |
 
 ## Checklists
@@ -106,7 +106,15 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 - [x] Each piece of work is written down, with the numbers before and after; a failure is told to the team
 - [x] A page for all of it, with buttons to do it now
 
-The other checklists are written when their milestone starts.
+### 8. Safer releases
+
+- [x] A version is tested beside the one that runs, on the same messages, without touching the job or its table
+- [x] The rows that would be different, with the old and the new values
+- [x] The saved state is tried with a copy, for jobs that write to Kafka
+- [x] The result is shown in the review and before a deploy
+- [x] Advice about the size of each job, from its numbers
+
+The checklist of milestone 9 is written when it starts.
 
 ## Known limits
 
@@ -119,6 +127,8 @@ The other checklists are written when their milestone starts.
 - A result can reach Kafka twice after a crash (at least once). With a key this does no harm.
 
 - One table of the lake is looked after at a time. With hundreds of busy tables this would be too slow.
+- The saved state of a job that writes into the lake or a database is tried only by a deploy, not by a test.
+- Batch jobs cannot be tested beside the version in use.
 - A streaming job that reads the lake cannot go on after a stop of more than 48 hours.
 - Rows of the minute before a copy is paused can have empty values. New columns are not filled for old rows.
 - Everything in the lake is open to everybody who signs in. There are no rights for each table.
@@ -128,6 +138,7 @@ The other checklists are written when their milestone starts.
 - SQL Server as a source, as a target, and following its changes.
 - The catalog going away while jobs write.
 - Merging files of large tables, with many gigabytes.
+- Tests of versions with input of many gigabytes, and the advice about sizes on a busy cluster.
 - Alerts to a real Slack. The tests use a small server that takes the same message.
 - Real VMs, the firewall between them, and Azure storage (milestone 9).
 - Losing the whole master machine, or the shared storage. The JobManager alone is tested.

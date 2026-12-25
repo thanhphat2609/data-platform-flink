@@ -21,7 +21,7 @@ from . import store
 from .alerting import alert_about
 from .engines import Engine, Engines
 from .health import wait_for_slots, wait_until_healthy, wait_until_over
-from .statements import Script, Start, query_of, script
+from .statements import Script, Start, create_tables, flink_name, query_of, script
 from .status import FAILED, RESTARTING, RUNNING, STOPPED, STOPPING
 
 
@@ -140,8 +140,7 @@ class Deployer:
         try:
             async with asyncio.timeout(self._settings.deploy_max_seconds):
                 request = await cluster.start_stop(flink_id)
-                while (path := await cluster.stopped_at(flink_id, request)) is None:
-                    await asyncio.sleep(0.5)
+                path = await cluster.saved_at(flink_id, request)
         except (FlinkError, TimeoutError) as error:
             self._update(deployment_id, status=before, note=f"Could not save its state: {error or 'it took too long'}")
             return False
@@ -169,9 +168,10 @@ class Deployer:
             version = db.get_one(JobVersion, (deployment.job_id, deployment.version))
             tables = store.tables_of(db, query_of(version), version.output)
             state_path = db.get_one(Deployment, start.state_of).state_path if start.state_of else None
-            wanted = script(
-                job, version, deployment, tables, code_of(db, version.functions), state_path, start.read_from, self._ddl
+            created = create_tables(
+                self._ddl, tables, version.output, "stream", start.read_from, f"data-platform-flink-{job.id}"
             )
+            wanted = script(flink_name(job, deployment), version, created, code_of(db, version.functions), state_path)
             return version.parallelism, wanted
 
     def _update(self, deployment_id: str, **values: object) -> None:

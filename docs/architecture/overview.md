@@ -93,6 +93,14 @@ flowchart LR
 
 The API looks at both clusters with jobs every 5 seconds and writes down how each job is doing. The name of a job in Flink holds the id of its deployment, so the API finds its jobs again after a restart.
 
+## How a version is tested
+
+The API reads where each topic ends now. Then it lets the new version and the old one compute the same part of the input, one after the other. In both, the table for the results is replaced by a new topic with the same columns and the same key. The API reads both topics, compares the rows, and deletes the topics.
+
+The end is a place in each partition and not a time, because a message can arrive later than its time says. With a time, even two equal versions gave different results.
+
+To try the saved state, the API asks the running job for a copy, and starts the new version from it until it is healthy. This too writes into the topic of the test. The name of each job in Flink holds the id of the test, so after a restart the API finds and stops what is left. For tables of the lake the state is not tried: it knows files that are not in the table yet, and they must not get into another one.
+
 ## Who may do what
 
 The API knows three roles (viewer, editor, admin), and each table and job belongs to a team. The web app hides what a person may not do, but the check is in the API: a test asks every route with every role. What an editor saves waits for an admin before it can run. More: [people, teams and reviews](../guides/teams.md).
@@ -101,7 +109,7 @@ The API knows three roles (viewer, editor, admin), and each table and job belong
 
 | Every | Work |
 |---|---|
-| 5 seconds | Compares its list of jobs with the cluster; starts and watches batch runs; sends new alerts |
+| 5 seconds | Compares its list of jobs with the cluster; starts and watches batch runs; sends new alerts; cleans up after tests that were cut off |
 | minute | Takes the numbers of each running job, for the charts; compares the sources of ingestions with their copies |
 | 5 minutes | Measures the files of the lake, and asks for work on them where it pays off |
 | hour | Deletes saved state that nobody goes back to |

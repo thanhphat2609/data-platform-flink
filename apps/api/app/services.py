@@ -26,6 +26,7 @@ from .operations.sampler import Sampler
 from .queries.runner import QueryRunner
 from .tables.ddl import Ddl
 from .tables.topics import Topics
+from .trials.tester import Tester
 from .users.attempts import Attempts
 
 
@@ -52,6 +53,7 @@ class Services:
         self.deployer = Deployer(self.engines, self.ddl, self.sessions, settings)
         patience = settings.alert_after_restarting_seconds
         self.batch = BatchRunner(self.engines, self.ddl, self.sessions, settings)
+        self.tester = Tester(self.engines, self.ddl, self.topics, self.sessions, settings)
         self.alerts = Alerts(self.sessions, self.secrets, settings.public_url)
         self.attempts = Attempts()
         self.sources = Sources(self.live, self.topics, self.secrets)
@@ -62,6 +64,7 @@ class Services:
         self._loops = [
             Loop(self.batch.look, settings.watch_every_seconds),
             Loop(self.alerts.send_new, settings.watch_every_seconds),
+            Loop(self.tester.look, settings.watch_every_seconds),
             Loop(cleanup.look, settings.clean_up_every_seconds),
             Loop(source_watcher.look, settings.check_sources_every_seconds),
             Loop(planner.look, settings.look_after_lake_every_seconds),
@@ -82,6 +85,7 @@ class Services:
         for loop in self._loops:
             await loop.close()
         await self.deployer.close()
+        await self.tester.close()
         await self.queries.close()
         await self.alerts.close()
         clusters = (self.live, self.live_cluster, self.jobs, self.jobs_cluster, self.runner, self.python_cluster)

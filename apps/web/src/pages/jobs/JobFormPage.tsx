@@ -1,6 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { api, type VersionInput } from "../../api";
 import { ErrorBanner, Loading } from "../../components/states";
 import { PageHeader, useLoad } from "../../components/ui";
@@ -10,6 +10,7 @@ import { JobForm } from "./JobForm";
 export function JobFormPage() {
   const { id } = useParams();
   const fromWorksheet = (useLocation().state as { sql?: string } | null)?.sql ?? "";
+  const better = Number(useSearchParams()[0].get("parallelism")); // from the advice about its size
   const [load] = useState(() => () => (id ? api.job(id) : Promise.resolve(null)));
   const { data: job, error, reload } = useLoad(load);
   const empty: VersionInput = {
@@ -20,6 +21,7 @@ export function JobFormPage() {
     forget_after_days: 0,
     note: "",
   };
+  const start = job?.newest_version ?? empty;
   return (
     <>
       <Link className="back" to={id ? `/jobs/${id}` : "/jobs"}>
@@ -29,7 +31,7 @@ export function JobFormPage() {
       <PageHeader title={id ? `New version of ${job?.name ?? "the job"}` : "New streaming job"} />
       <ErrorBanner error={error} onRetry={() => void reload()} />
       {id && !job && !error && <Loading what="the job" />}
-      {(!id || job) && <JobForm job={job ?? undefined} start={job?.newest_version ?? empty} />}
+      {(!id || job) && <JobForm job={job ?? undefined} start={better ? { ...start, parallelism: better } : start} />}
     </>
   );
 }

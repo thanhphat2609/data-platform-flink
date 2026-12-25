@@ -33,7 +33,7 @@ export function ReviewsPage() {
 }
 
 function ReviewCard({ review, onDone }: { review: Review; onDone: () => Promise<void> }) {
-  const { kind, job_id, job_name, team, number, note, created_by, created_at, before, after } = review;
+  const { kind, job_id, job_name, team, number, note, created_by, created_at, before, after, tested } = review;
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState<unknown>(null);
   const decide = (approve: boolean) => api.decide(review, approve, answer).then(onDone, setError);
@@ -54,6 +54,7 @@ function ReviewCard({ review, onDone }: { review: Review; onDone: () => Promise<
         {before ? ". Compared with the version that was approved last" : ". The first version"}
       </p>
       {note && <p>{note}</p>}
+      {kind === "job" && <p className="small">{tested ? `Its last test: ${tested}.` : "It has not been tested."}</p>}
       <pre className="diff">
         {diff(before, after).map(({ text, change }, index) => (
           <span key={index} className={`diff__line diff__line--${change}`}>

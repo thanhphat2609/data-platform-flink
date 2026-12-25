@@ -1,0 +1,30 @@
+/* Tests of a version, and the advice about the size of a job. */
+.trial {
+  margin-bottom: var(--space-md);
+}
+.trial > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+  cursor: pointer;
+}
+.trial[open] > summary {
+  margin-bottom: var(--space-md);
+}
+.trial__when {
+  margin-left: auto;
+}
+.trial del {
+  color: var(--status-failed);
+}
+.trial ins {
+  color: var(--status-success);
+}
+.size-advice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-md);
+}

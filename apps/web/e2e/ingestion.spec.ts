@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openWorksheet, rows, run, SHOP } from "./helpers";
+import { openWorksheet, rows, run, SHOP, stopJob } from "./helpers";
 
 const headers = { "X-Requested-With": "tests" };
 const MADE = { timeout: 60_000 }; // Flink checks the source, the table in the lake and the job
@@ -45,6 +45,10 @@ test("a table of a database is copied into the lake", async ({ page, request }) 
     await page.getByRole("link", { name: "lake_customers", exact: true }).click();
     await expect(page.getByText("In the lake. Key: customer_id.")).toBeVisible();
   });
+
+  await page.goto("/jobs");
+  await page.getByRole("link", { name: "Copy lake_customers" }).click();
+  await stopJob(page);
 });
 
 test("a source that has changed says what happens to each column", async ({ page }) => {

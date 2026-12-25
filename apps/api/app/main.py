@@ -7,6 +7,7 @@ from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from .api import (
+    advice,
     alerts,
     audit,
     auth,
@@ -24,6 +25,7 @@ from .api import (
     queries,
     reviews,
     tables,
+    trials,
     worksheets,
 )
 from .config import Settings
@@ -52,9 +54,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Data Platform Flink", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
 api = APIRouter(prefix="/api/v1")
-running = (jobs, job_actions, ingestions, batch_jobs, batch_runs)
+running = (jobs, job_actions, trials, ingestions, batch_jobs, batch_runs)
 building = (connections, functions, tables, worksheets, queries, *running)
-operating = (people, reviews, alerts, audit, health, lake, cluster)
+operating = (people, reviews, alerts, audit, health, advice, lake, cluster)
 for part in (auth, *building, *operating):
     api.include_router(part.router)
 

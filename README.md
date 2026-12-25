@@ -2,7 +2,7 @@
 
 A self-service data platform for Apache Flink: explore Kafka with live SQL, turn a working query into a streaming or batch job, and keep the results in Iceberg tables. It runs on Docker, on one master machine and as many workers as you need.
 
-> **Status: milestone 7 of 9, looking after the lake.** You can explore Kafka topics and database tables with SQL in the browser, copy them into Iceberg tables that stay up to date, turn a query into a job that always runs, build scheduled jobs with several tasks, add Python where SQL is not enough, and work in teams, with reviews, alerts and charts. **Not tested:** SQL Server, real VMs and Azure. See the [roadmap](docs/roadmap.md).
+> **Status: milestone 8 of 9, safer releases.** You can explore Kafka topics and database tables with SQL in the browser, copy them into Iceberg tables that stay up to date, turn a query into a job that always runs, build scheduled jobs with several tasks, add Python where SQL is not enough, and work in teams, with reviews, alerts and charts. **Not tested:** SQL Server, real VMs and Azure. See the [roadmap](docs/roadmap.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/worksheet-dark.png">
@@ -84,6 +84,13 @@ A streaming job always runs. Each change is a new version, and a bad one is take
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/job-dark.png">
   <img alt="The page of a job: it runs, its versions are at the left and the SQL at the right" src="docs/images/job-light.png">
+</picture>
+
+Before you deploy a change, test it: both versions read the same messages, and you see which rows would be different.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/test-dark.png">
+  <img alt="A test of a version: rows that have changed, with the old and the new values" src="docs/images/test-light.png">
 </picture>
 
 A batch job runs its tasks in order, by a schedule or after another job.
