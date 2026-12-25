@@ -1,0 +1,95 @@
+/* Operations, reviews and the audit log. Colors come only from tokens.css. */
+.clusters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: var(--space-md);
+}
+.cluster {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.cluster__number {
+  font-size: 22px;
+}
+.cluster__error {
+  color: var(--status-failed);
+}
+.cluster meter {
+  width: 100%;
+}
+.cluster meter::-webkit-meter-optimum-value {
+  background: var(--color-primary);
+}
+.cluster meter::-moz-meter-bar {
+  background: var(--color-primary);
+}
+.all-well {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.all-well svg {
+  color: var(--status-success);
+}
+.review-state {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--status-cancelled);
+}
+.review-state svg {
+  flex: none;
+  margin-top: 2px;
+}
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.review h2 {
+  flex-wrap: wrap;
+}
+.review h2 .muted {
+  font-weight: 400;
+}
+.review__answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-sm);
+}
+.review__answer .field {
+  flex: 1 1 240px;
+}
+.review__answer .btn {
+  height: var(--control-height);
+}
+.diff {
+  max-height: 420px;
+  margin: 0;
+  padding: var(--space-sm) 0;
+  overflow: auto;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  font:
+    12.5px/1.6 var(--font-mono),
+    monospace;
+}
+.diff__line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  padding: 0 var(--space-md);
+}
+.diff__line--added {
+  background: color-mix(in srgb, var(--status-success) 14%, transparent);
+}
+.diff__line--removed {
+  background: color-mix(in srgb, var(--status-failed) 12%, transparent);
+}
+.audit-search {
+  max-width: 360px;
+  margin-bottom: var(--space-md);
+}

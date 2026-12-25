@@ -15,7 +15,8 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..config import Settings
-from ..db.models import QueryRecord, new_id, utcnow
+from ..db.base import new_id, utcnow
+from ..db.models import QueryRecord
 from ..flink.errors import FlinkError
 from ..flink.gateway import Gateway
 from .changelog import LiveRows

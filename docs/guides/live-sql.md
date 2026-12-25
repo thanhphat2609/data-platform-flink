@@ -52,6 +52,10 @@ GROUP BY window_start, window_end
 
 You can have two queries running. The rows are not kept: **Query history** shows what you ran, and opens it again.
 
+## Where tables come from
+
+A table is made once and then used by every worksheet and job. Press **+** next to **Tables** at the left, and choose a Kafka topic or a table of a [connected database](connections.md). `CREATE TABLE` cannot be written as SQL: the platform writes it, so that no address or password stands in a query, and everybody uses the same table.
+
 ## For the data team
 
 - The limits are settings of the API: `DPF_QUERY_MAX_ROWS`, `DPF_QUERY_MAX_SECONDS`, `DPF_QUERIES_PER_USER`.

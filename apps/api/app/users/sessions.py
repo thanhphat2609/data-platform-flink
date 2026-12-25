@@ -7,7 +7,8 @@ from datetime import timedelta
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from ..db.models import User, UserSession, utcnow
+from ..db.base import utcnow
+from ..db.models import User, UserSession
 
 COOKIE = "dpf_session"
 
@@ -34,3 +35,8 @@ def user_of(db: Session, token: str) -> User | None:
 
 def end(db: Session, token: str) -> None:
     db.execute(delete(UserSession).where(UserSession.token_hash == _hash(token)))
+
+
+def end_all(db: Session, user: User, but: str) -> None:
+    """Sign a person out everywhere, except in the browser with the token `but`."""
+    db.execute(delete(UserSession).where(UserSession.user_id == user.id, UserSession.token_hash != _hash(but)))

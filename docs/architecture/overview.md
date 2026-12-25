@@ -5,9 +5,10 @@ One **master** machine decides. **Workers** do the work. To get more power, add 
 ```mermaid
 flowchart LR
   user([You]) --> web
+  api -. alerts .-> chat([Your chat])
   subgraph master[Master machine]
     web[Web app] --> api[API]
-    api --- db[(Postgres<br/>users, tables, jobs, runs)]
+    api --- db[(Postgres<br/>people, tables, jobs, runs)] --> backup[Daily backup]
     api --> gl[SQL Gateway<br/>live] --> jl[JobManager<br/>live]
     api --> gj[SQL Gateway<br/>jobs] --> jj[JobManager<br/>jobs]
     zk[(ZooKeeper<br/>who leads, which jobs run)]
@@ -71,13 +72,25 @@ flowchart LR
 
 The API looks at the jobs cluster every 5 seconds and writes down how each job is doing. The name of a job in Flink holds the id of its deployment, so the API finds its jobs again after a restart.
 
+## Who may do what
+
+The API knows three roles (viewer, editor, admin), and each table and job belongs to a team. The web app hides what a person may not do, but the check is in the API: a test asks every route with every role. What an editor saves waits for an admin before it can run. More: [people, teams and reviews](../guides/teams.md).
+
+## What the API does by itself
+
+| Every | Work |
+|---|---|
+| 5 seconds | Compares its list of jobs with the cluster; starts and watches batch runs; sends new alerts |
+| minute | Takes the numbers of each running job, for the charts |
+| hour | Deletes saved state that nobody goes back to |
+
 ## What happens when something breaks
 
 | Lost | What happens | Tested |
 |---|---|---|
 | A worker | After 20 seconds the master notices. The job continues on another worker from its last checkpoint | yes |
 | The JobManager | It starts again, reads the running jobs from ZooKeeper, and continues them | yes |
-| The master machine | Jobs stop until it is back. Their state is safe in shared storage; the list of running jobs is on the master's disk | no |
+| The master machine | Jobs stop until it is back. Their state is safe in shared storage; the list of running jobs is on the master's disk. People, tables and jobs come back from the [backup](../guides/operations.md#backups) | only the backup |
 | The API | Jobs run on. Live queries stop, and their rows are gone. The rest is in Postgres | partly |
 | Shared storage | Jobs cannot save state, and fail if it stays away | no |
 

@@ -4,8 +4,9 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
-from ..batch.store import newest_tasks
-from ..db.models import BatchJob, Deployment, Job, JobVersion, StreamTable, utcnow
+from ..batch.store import in_use
+from ..db.base import utcnow
+from ..db.models import BatchJob, Deployment, Job, JobVersion, StreamTable
 from ..flink.statements import words
 from .status import ACTIVE
 
@@ -19,6 +20,12 @@ def deployments(db: Session, job_id: str, limit: int = 50) -> list[Deployment]:
     """The newest first."""
     mine = select(Deployment).where(Deployment.job_id == job_id).order_by(Deployment.started_at.desc())
     return list(db.scalars(mine.limit(limit)))
+
+
+def with_state(db: Session, job_id: str) -> list[Deployment]:
+    """The deployments whose state is still there, the newest first."""
+    mine = select(Deployment).where(Deployment.job_id == job_id, Deployment.state_path.is_not(None))
+    return list(db.scalars(mine.order_by(Deployment.started_at.desc())))
 
 
 def newest_of_each_job(db: Session) -> tuple[dict[str, JobVersion], dict[str, Deployment]]:
@@ -36,7 +43,7 @@ def active(db: Session) -> list[Deployment]:
     return list(db.scalars(select(Deployment).where(Deployment.status.in_(ACTIVE))))
 
 
-def add_version(db: Session, job: Job, **fields: str | int) -> JobVersion:
+def add_version(db: Session, job: Job, **fields: str | int | None) -> JobVersion:
     newest = db.scalar(select(func.max(JobVersion.number)).where(JobVersion.job_id == job.id)) or 0
     version = JobVersion(job_id=job.id, number=newest + 1, **fields)
     db.add(version)
@@ -53,13 +60,14 @@ def tables_of(db: Session, sql: str, output: str) -> list[StreamTable]:
 
 
 def jobs_with(db: Session, table: str) -> list[str]:
-    """Names of the jobs whose newest version reads or writes this table."""
+    """Names of the jobs that read or write this table: in the newest version, or in the one that runs."""
     newest, _ = newest_of_each_job(db)
-    using = [job_id for job_id, version in newest.items() if table in words(version.sql) | {version.output}]
+    versions = [*newest.values(), *(db.get_one(JobVersion, (one.job_id, one.version)) for one in active(db))]
+    using = [version.job_id for version in versions if table in words(version.sql) | {version.output}]
     batch = [
-        job_id
-        for job_id, tasks in newest_tasks(db).items()
-        if any(table in words(task["sql"]) | {task["output"]} for task in tasks)
+        version.job_id
+        for version in in_use(db)
+        if any(table in words(task["sql"]) | {task["output"]} for task in version.tasks)
     ]
     names = select(Job.name).where(Job.id.in_(using)).union(select(BatchJob.name).where(BatchJob.id.in_(batch)))
     return sorted(db.scalars(names))

@@ -1,6 +1,7 @@
 import { Database, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { api, type Connection } from "../../api";
+import { useMay } from "../../auth";
 import { ConfirmDelete } from "../../components/ConfirmDelete";
 import { Empty, ErrorBanner, Loading } from "../../components/states";
 import { PageHeader, useLoad } from "../../components/ui";
@@ -8,10 +9,11 @@ import { ConnectionDialog } from "./ConnectionDialog";
 import { KINDS } from "./kinds";
 
 export function ConnectionsPage() {
+  const { admin } = useMay();
   const { data, error, reload } = useLoad(api.connections);
   const [editing, setEditing] = useState<Connection | "new" | null>(null);
   const [deleting, setDeleting] = useState<Connection | null>(null);
-  const add = (
+  const add = admin && (
     <button className="btn btn--primary" type="button" onClick={() => setEditing("new")}>
       <Plus size={14} aria-hidden="true" />
       Add a connection
@@ -28,7 +30,9 @@ export function ConnectionsPage() {
       {!data && !error && <Loading what="connections" />}
       {data?.length === 0 && (
         <Empty icon={Database} title="No connections yet" action={add}>
-          You need the address of a MySQL or SQL Server database, and a user who may read it.
+          {admin
+            ? "You need the address of a MySQL or SQL Server database, and a user who may read it."
+            : "An admin can add one."}
         </Empty>
       )}
       {data && data.length > 0 && (
@@ -50,9 +54,13 @@ export function ConnectionsPage() {
               {data.map((one) => (
                 <tr key={one.id}>
                   <td>
-                    <button className="link" type="button" onClick={() => setEditing(one)}>
-                      {one.name}
-                    </button>
+                    {admin ? (
+                      <button className="link" type="button" onClick={() => setEditing(one)}>
+                        {one.name}
+                      </button>
+                    ) : (
+                      one.name
+                    )}
                   </td>
                   <td>{KINDS[one.kind].label}</td>
                   <td>
@@ -65,15 +73,17 @@ export function ConnectionsPage() {
                   </td>
                   <td>{one.username}</td>
                   <td className="cell-actions">
-                    <button
-                      className="btn btn--icon"
-                      type="button"
-                      aria-label={`Delete ${one.name}`}
-                      title="Delete"
-                      onClick={() => setDeleting(one)}
-                    >
-                      <Trash2 size={14} aria-hidden="true" />
-                    </button>
+                    {admin && (
+                      <button
+                        className="btn btn--icon"
+                        type="button"
+                        aria-label={`Delete ${one.name}`}
+                        title="Delete"
+                        onClick={() => setDeleting(one)}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

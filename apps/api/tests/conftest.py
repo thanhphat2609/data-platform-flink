@@ -6,7 +6,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app.config import Settings
-from app.db.models import Base
+from app.db.base import Base
+from app.db.session import make_engine
 from app.main import app
 
 from .fake_cluster import FakeCluster
@@ -34,6 +35,8 @@ def settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
         "JOBS_GATEWAY": "http://127.0.0.1:1",
         "JOBS_JOBMANAGER": "http://127.0.0.1:1",
         "WATCH_EVERY_SECONDS": "0.05",
+        "SAMPLE_EVERY_SECONDS": "0.05",
+        "CLEAN_UP_EVERY_SECONDS": "0.05",
         "ADMIN_EMAIL": ADMIN["email"],
         "ADMIN_PASSWORD": ADMIN["password"],
         "COOKIE_SECURE": "false",
@@ -61,15 +64,29 @@ def anonymous(settings: Settings, gateway: FakeGateway, cluster: FakeCluster) ->
         services.live._http = services.jobs._http = gateway.client()
         services.jobs_cluster._http = cluster.client()
         yield client
-        with services.engine.begin() as connection:
-            names = ", ".join(Base.metadata.tables)
-            connection.execute(text(f"TRUNCATE {names} CASCADE"))
+    # The server has stopped: while it runs, its loops use the same tables.
+    engine = make_engine(DATABASE)
+    with engine.begin() as connection:
+        connection.execute(text(f"TRUNCATE {', '.join(Base.metadata.tables)} CASCADE"))
+    engine.dispose()
 
 
 @pytest.fixture
 def client(anonymous: TestClient) -> TestClient:
     assert anonymous.post("/api/v1/auth/sign-in", json=ADMIN).status_code == 200
     return anonymous
+
+
+def add_person(client: TestClient, email: str, role: str, team: str) -> dict:
+    person = {"email": email, "name": email.split("@")[0], "role": role, "team": team, "password": "another-password"}
+    made = client.post("/api/v1/people", json=person)
+    assert made.status_code == 201, made.text
+    return made.json()
+
+
+def sign_in_as(client: TestClient, email: str) -> None:
+    password = ADMIN["password"] if email == ADMIN["email"] else "another-password"
+    assert client.post("/api/v1/auth/sign-in", json={"email": email, "password": password}).status_code == 200
 
 
 TOTALS = {"name": "totals", "topic": "totals", "columns": [{"name": "city", "type": "STRING"}], "key_columns": ["city"]}

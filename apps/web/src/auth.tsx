@@ -1,6 +1,6 @@
 // Who is signed in. Shows the sign-in page until somebody is.
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, ApiError, SIGNED_OUT, type Person } from "./api";
+import { api, ApiError, SIGNED_OUT, type Owned, type Person } from "./api";
 import { ErrorBanner } from "./components/states";
 import { SignInPage } from "./pages/SignInPage";
 
@@ -14,6 +14,17 @@ export function useAuth(): Auth {
   const auth = useContext(AuthContext);
   if (!auth) throw new Error("useAuth outside AuthProvider");
   return auth;
+}
+
+/** What the person who is signed in may do. The API checks it too: this only hides what would be refused. */
+export function useMay() {
+  const { role, team } = useAuth().me;
+  const admin = role === "admin";
+  return {
+    admin,
+    build: role !== "viewer",
+    change: (thing: Owned) => admin || (role === "editor" && thing.team === team),
+  };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

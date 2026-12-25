@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 from ..connections import browse
 from ..connections.browse import DatabaseTable
 from ..db.models import Connection, StreamTable
-from .deps import Db, Me, Platform
+from ..operations.audit import record
+from .deps import Admin, Db, Editor, Me, Platform
 
 router = APIRouter(prefix="/connections", tags=["connections"])
 
@@ -64,7 +65,7 @@ def list_connections(_: Me, db: Db) -> list[ConnectionOut]:
 
 
 @router.post("", status_code=201)
-async def create(body: NewConnection, me: Me, db: Db, platform: Platform) -> ConnectionOut:
+async def create(body: NewConnection, me: Admin, db: Db, platform: Platform) -> ConnectionOut:
     """Saved only if Flink can reach the database with it."""
     _free_name(db, body.name)
     password = body.password.get_secret_value()
@@ -72,11 +73,12 @@ async def create(body: NewConnection, me: Me, db: Db, platform: Platform) -> Con
         created_by=me.email, password=platform.secrets.lock(password), **body.model_dump(exclude={"password"})
     )
     await browse.tables(platform.live, connection, password)
+    record(db, me, "added", f"connection {connection.name}", f"{connection.host}, user {connection.username}")
     return _save(db, connection)
 
 
 @router.put("/{connection_id}")
-async def change(connection_id: str, body: ChangedConnection, _: Me, db: Db, platform: Platform) -> ConnectionOut:
+async def change(connection_id: str, body: ChangedConnection, me: Admin, db: Db, platform: Platform) -> ConnectionOut:
     connection = _find(db, connection_id)
     if body.name != connection.name:
         _free_name(db, body.name)
@@ -89,27 +91,29 @@ async def change(connection_id: str, body: ChangedConnection, _: Me, db: Db, pla
         setattr(connection, field, value)
     with db.no_autoflush:
         await browse.tables(platform.live, connection, platform.secrets.unlock(connection.password))
+    record(db, me, "changed", f"connection {connection.name}", f"{connection.host}, user {connection.username}")
     return _save(db, connection)
 
 
 @router.delete("/{connection_id}", status_code=204)
-def delete(connection_id: str, _: Me, db: Db) -> None:
+def delete(connection_id: str, me: Admin, db: Db) -> None:
     connection = _find(db, connection_id)
     using = select(StreamTable.name).where(StreamTable.connection_id == connection_id).order_by(StreamTable.name)
     if tables := list(db.scalars(using)):
         raise HTTPException(409, f"Still used by: {', '.join(tables)}. Delete these tables first")
     db.delete(connection)
+    record(db, me, "deleted", f"connection {connection.name}")
     db.commit()
 
 
 @router.get("/{connection_id}/tables")
-async def tables(connection_id: str, _: Me, db: Db, platform: Platform) -> list[str]:
+async def tables(connection_id: str, _: Editor, db: Db, platform: Platform) -> list[str]:
     connection = _find(db, connection_id)
     return await browse.tables(platform.live, connection, platform.secrets.unlock(connection.password))
 
 
 @router.get("/{connection_id}/tables/{name}")
-async def describe(connection_id: str, name: str, _: Me, db: Db, platform: Platform) -> DatabaseTable:
+async def describe(connection_id: str, name: str, _: Editor, db: Db, platform: Platform) -> DatabaseTable:
     connection = _find(db, connection_id)
     found = await browse.describe(platform.live, connection, platform.secrets.unlock(connection.password), name)
     if not found.columns:

@@ -2,6 +2,7 @@ import { ChevronRight, Play, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { StreamTable } from "../../api";
+import { useMay } from "../../auth";
 
 interface Props {
   tables: StreamTable[];
@@ -11,6 +12,7 @@ interface Props {
 
 /** The tables and their columns. A click on a name puts it into the query. */
 export function TableTree({ tables, onInsert, onQuery }: Props) {
+  const { build } = useMay();
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
   const shown = tables.filter((table) => table.name.includes(filter.trim().toLowerCase()));
@@ -18,9 +20,11 @@ export function TableTree({ tables, onInsert, onQuery }: Props) {
     <aside className="tree" aria-label="Tables">
       <div className="tree__head">
         <h2>Tables</h2>
-        <Link className="btn btn--icon" to="/tables/new" aria-label="Add a table" title="Add a table">
-          <Plus size={16} aria-hidden="true" />
-        </Link>
+        {build && (
+          <Link className="btn btn--icon" to="/tables/new" aria-label="Add a table" title="Add a table">
+            <Plus size={16} aria-hidden="true" />
+          </Link>
+        )}
       </div>
       <input
         type="search"
@@ -29,7 +33,7 @@ export function TableTree({ tables, onInsert, onQuery }: Props) {
         value={filter}
         onChange={(event) => setFilter(event.target.value)}
       />
-      {tables.length === 0 && <p className="muted small">No tables yet. Add one from a Kafka topic.</p>}
+      {tables.length === 0 && <p className="muted small">No tables yet. Add one from a Kafka topic or a database.</p>}
       {tables.length > 0 && shown.length === 0 && <p className="muted small">No table has this name.</p>}
       <ul>
         {shown.map((table) => (

@@ -2,6 +2,7 @@ import { ArrowLeft, Ban, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, type Run } from "../../api";
+import { useMay } from "../../auth";
 import { ErrorBanner, Loading } from "../../components/states";
 import { StatusBadge } from "../../components/StatusBadge";
 import { PageHeader, useLoad } from "../../components/ui";
@@ -15,6 +16,7 @@ export function RunPage() {
   const id = useParams().id!;
   const [load] = useState(() => () => api.batchRun(id));
   const { data: run, error, reload } = useLoad(load, 2000);
+  const may = useMay();
   const [failure, setFailure] = useState<unknown>(null);
   const [chosen, setChosen] = useState("");
 
@@ -35,7 +37,7 @@ export function RunPage() {
         {run.job_name}
       </Link>
       <PageHeader title={`Run of ${run.job_name}`}>
-        {run.status === "queued" || run.status === "running" ? (
+        {!may.change(run) ? null : run.status === "queued" || run.status === "running" ? (
           <button className="btn btn--secondary" type="button" onClick={() => act(api.cancelRun)}>
             <Ban size={14} aria-hidden="true" />
             Cancel

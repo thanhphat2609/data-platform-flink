@@ -7,7 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.batch import runner
-from app.db.models import BatchJob, TaskRun, utcnow
+from app.db.base import utcnow
+from app.db.models import BatchJob, TaskRun
 from app.main import app
 
 from .conftest import ORDERS, TOTALS

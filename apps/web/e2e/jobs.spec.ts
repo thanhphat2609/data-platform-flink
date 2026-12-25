@@ -19,7 +19,7 @@ async function deploy(page: Page, version: number) {
 
 // One story, in order: each step needs the one before it.
 test("from a worksheet to a job that is changed, goes back by itself, and is stopped", async ({ page, request }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
   await addOrders(request);
 
   await test.step("save a query as a job, with a new table for its results", async () => {
@@ -77,6 +77,15 @@ test("from a worksheet to a job that is changed, goes back by itself, and is sto
     await expect(rows(page)).toHaveCount(4);
     await stop(page).click();
     await page.goto(jobPage);
+  });
+
+  await test.step("its numbers are there after a minute", async () => {
+    await page.getByRole("tab", { name: "Metrics" }).click();
+    const chart = page.getByRole("img", { name: /^Rows per second/ });
+    await expect(chart).toBeVisible({ timeout: 100_000 });
+    await chart.focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.locator(".chart__tip")).toContainText("Written");
   });
 
   await test.step("stop it, then delete it", async () => {

@@ -6,9 +6,10 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from ..db.models import User
+from ..db.models import BatchJob, Job, StreamTable, User
 from ..services import Services
 from ..users import sessions
+from ..users.roles import ADMIN, VIEWER, may_change
 
 SAFE = {"GET", "HEAD"}
 CSRF_HEADER = "x-requested-with"  # a form on another site cannot send it, so the cookie alone changes nothing
@@ -38,3 +39,24 @@ def signed_in(request: Request, db: Db) -> User:
 
 
 Me = Annotated[User, Depends(signed_in)]
+
+
+def _editor(me: Me) -> User:
+    if me.role == VIEWER:
+        raise HTTPException(403, "You can look, but not change anything. Ask an admin for the role of an editor")
+    return me
+
+
+def _admin(me: Me) -> User:
+    if me.role != ADMIN:
+        raise HTTPException(403, "Only an admin can do this")
+    return me
+
+
+Editor = Annotated[User, Depends(_editor)]
+Admin = Annotated[User, Depends(_admin)]
+
+
+def must_be_theirs(me: User, thing: StreamTable | Job | BatchJob) -> None:
+    if not may_change(me, thing.team):
+        raise HTTPException(403, f"{thing.name} belongs to the team {thing.team}. Only its people can change it")

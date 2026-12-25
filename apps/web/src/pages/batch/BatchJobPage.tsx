@@ -2,7 +2,9 @@ import { ArrowLeft, Pause, Pencil, Play, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../../api";
+import { useMay } from "../../auth";
 import { ConfirmDelete } from "../../components/ConfirmDelete";
+import { ReviewState } from "../../components/ReviewState";
 import { ErrorBanner, Loading } from "../../components/states";
 import { PageHeader, useLoad } from "../../components/ui";
 import { ago, exact } from "../../format";
@@ -14,6 +16,7 @@ import { TaskGraph } from "./TaskGraph";
 export function BatchJobPage() {
   const id = useParams().id!;
   const navigate = useNavigate();
+  const may = useMay();
   const [load] = useState(() => () => api.batchJob(id));
   const { data: job, error, reload } = useLoad(load, 3000);
   const others = useLoad(api.batchJobs);
@@ -24,6 +27,7 @@ export function BatchJobPage() {
 
   if (!job) return error ? <ErrorBanner error={error} onRetry={() => void reload()} /> : <Loading what="the job" />;
   const { tasks, number, created_by, created_at } = job.versions[0];
+  const approved = job.versions.find(({ review }) => review === "approved"); // the one that runs
   const task = tasks.find(({ name }) => name === chosen) ?? tasks[0];
   const pause = () => api.pauseBatchJob(id, !job.paused).then(reload).catch(setFailure);
   return (
@@ -33,32 +37,43 @@ export function BatchJobPage() {
         Batch jobs
       </Link>
       <PageHeader title={job.name}>
-        <button className="btn btn--secondary" type="button" onClick={() => setDeleting(true)}>
-          <Trash2 size={14} aria-hidden="true" />
-          Delete
-        </button>
-        <Link className="btn btn--secondary" to={`/batch/${id}/edit`}>
-          <Pencil size={14} aria-hidden="true" />
-          Edit
-        </Link>
-        {(job.cron || job.after_id) && (
-          <button
-            className="btn btn--secondary"
-            type="button"
-            title="A paused job does not start by itself"
-            onClick={() => void pause()}
-          >
-            {job.paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
-            {job.paused ? "Resume" : "Pause"}
-          </button>
+        {may.change(job) && (
+          <>
+            <button className="btn btn--secondary" type="button" onClick={() => setDeleting(true)}>
+              <Trash2 size={14} aria-hidden="true" />
+              Delete
+            </button>
+            <Link className="btn btn--secondary" to={`/batch/${id}/edit`}>
+              <Pencil size={14} aria-hidden="true" />
+              Edit
+            </Link>
+            {(job.cron || job.after_id) && (
+              <button
+                className="btn btn--secondary"
+                type="button"
+                title="A paused job does not start by itself"
+                onClick={() => void pause()}
+              >
+                {job.paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
+                {job.paused ? "Resume" : "Pause"}
+              </button>
+            )}
+            <button
+              className="btn btn--primary"
+              type="button"
+              disabled={!approved}
+              title={approved ? undefined : "No version is approved yet"}
+              onClick={() => setRunning(true)}
+            >
+              <Play size={14} aria-hidden="true" />
+              Run now
+            </button>
+          </>
         )}
-        <button className="btn btn--primary" type="button" onClick={() => setRunning(true)}>
-          <Play size={14} aria-hidden="true" />
-          Run now
-        </button>
       </PageHeader>
       {job.description && <p className="lead">{job.description}</p>}
       <ErrorBanner error={failure ?? error} />
+      <ReviewState version={job.versions[0]}>{approved && ` Until then, version ${approved.number} runs.`}</ReviewState>
       <dl className="facts">
         <div>
           <dt>Starts</dt>

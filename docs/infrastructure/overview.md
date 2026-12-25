@@ -45,6 +45,9 @@ The Compose files hold no address, size or password. They read these settings (l
 | `DATABASE_PASSWORD` | Password of the platform's own Postgres |
 | `SECRET_KEY` | Encrypts the passwords of connections. At least 32 characters. Keep a copy: without it they are lost |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The first person who can sign in. Used only while there are no users |
+| `PUBLIC_URL` | The address that people open, for the links in alerts |
+| `REVIEWS` | `true`: an admin approves what editors save |
+| `BACKUP_DIR`, `BACKUPS_TO_KEEP` | Where the daily backups go, and how many stay. On a real master: a folder of the shared storage |
 | `COOKIE_SECURE` | `true` with https. `false` only for http on one computer |
 
 ## Versions
@@ -55,7 +58,7 @@ The Compose files hold no address, size or password. They read these settings (l
 | Kafka connector | 5.1.0-2.2 | Made for Flink 2.2; checked by checksum in the build |
 | JDBC connector | 4.1.0-2.2 | Reads MySQL (driver 9.7.0) and SQL Server (driver 13.6.3) |
 | ZooKeeper | 3.9.7 | |
-| PostgreSQL | 16 | Holds users, tables and worksheets |
+| PostgreSQL | 16 | Holds everything the platform knows |
 | Kafka | 4.1.1 | Local only |
 | MySQL | 8.4 | Local only; the sample database `shop` |
 | RustFS | 1.1.0 | Local only; stands in for Azure Blob |

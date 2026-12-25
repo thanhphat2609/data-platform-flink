@@ -9,10 +9,13 @@ from pydantic import BaseModel, ConfigDict
 from ..batch import store
 from ..batch.schedule import last_period, periods
 from ..batch.status import CANCELLED, FAILED, OVER
-from ..db.models import BatchJob, BatchVersion, Run, TaskRun, utcnow
+from ..db.base import utcnow
+from ..db.models import BatchJob, BatchVersion, Run, TaskRun
 from ..jobs.logs import lines_of
+from ..jobs.reviews import why_not
+from ..operations.audit import record
 from .batch_jobs import RunLine, Task, find_batch_job
-from .deps import Db, Me, Platform
+from .deps import Db, Editor, Me, Platform, must_be_theirs
 from .job_actions import Log
 
 router = APIRouter(tags=["batch jobs"])
@@ -41,19 +44,24 @@ class TaskRunOut(BaseModel):
 class RunOut(RunLine):
     job_id: str
     job_name: str
+    team: str
     time_zone: str
     tasks: list[Task]  # as they are in this version
     task_runs: list[TaskRunOut]
 
 
 @router.post("/batch-jobs/{job_id}/runs", status_code=201)
-def start(job_id: str, body: Start, me: Me, db: Db) -> list[RunLine]:
+def start(job_id: str, body: Start, me: Editor, db: Db) -> list[RunLine]:
     job = find_batch_job(db, job_id)
+    must_be_theirs(me, job)
+    if store.runnable(db, job_id) is None:
+        raise HTTPException(409, why_not(store.versions(db, job_id)[0]))
     if body.first_day is None or body.last_day is None:
         wanted = [last_period(job.cron, job.time_zone, utcnow())]
     else:
         wanted = _of_days(job, body.first_day, body.last_day)
-    runs = [store.add_run(db, job, period, me.email) for period in wanted]
+    runs = [run for period in wanted if (run := store.add_run(db, job, period, me.email))]
+    record(db, me, "started", f"batch job {job.name}", f"{len(runs)} run{'s' if len(runs) > 1 else ''}")
     db.commit()
     return [RunLine.model_validate(run) for run in runs]
 
@@ -66,6 +74,7 @@ def read(run_id: str, _: Me, db: Db) -> RunOut:
         **RunLine.model_validate(run).model_dump(),
         job_id=job.id,
         job_name=job.name,
+        team=job.team,
         time_zone=job.time_zone,
         tasks=db.get_one(BatchVersion, (run.job_id, run.version)).tasks,
         task_runs=[TaskRunOut.model_validate(task) for task in store.task_runs(db, run_id).values()],
@@ -73,21 +82,29 @@ def read(run_id: str, _: Me, db: Db) -> RunOut:
 
 
 @router.post("/runs/{run_id}/cancel")
-async def cancel(run_id: str, me: Me, db: Db, platform: Platform) -> RunOut:
-    if _find(db, run_id).status in OVER:
+async def cancel(run_id: str, me: Editor, db: Db, platform: Platform) -> RunOut:
+    run = _find(db, run_id)
+    job = db.get_one(BatchJob, run.job_id)
+    must_be_theirs(me, job)
+    if run.status in OVER:
         raise HTTPException(409, "This run is over")
     await platform.batch.cancel(run_id, me.email)
+    record(db, me, "cancelled", f"batch job {job.name}")
+    db.commit()
     db.expire_all()
     return read(run_id, me, db)
 
 
 @router.post("/runs/{run_id}/again")
-def run_again(run_id: str, me: Me, db: Db) -> RunOut:
+def run_again(run_id: str, me: Editor, db: Db) -> RunOut:
     """Only the tasks that did not succeed, with the same version and for the same period."""
     run = _find(db, run_id)
+    job = db.get_one(BatchJob, run.job_id)
+    must_be_theirs(me, job)
     if run.status not in (FAILED, CANCELLED):
         raise HTTPException(409, "Only a run that failed or was cancelled can go on")
-    store.again(db, run, db.get_one(BatchJob, run.job_id).retries)
+    store.again(db, run, job.retries)
+    record(db, me, "started again", f"batch job {job.name}")
     db.commit()
     return read(run_id, me, db)
 

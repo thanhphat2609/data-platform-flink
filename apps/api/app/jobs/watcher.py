@@ -1,18 +1,16 @@
 """Looks at the jobs cluster all the time, and writes down how each job is doing."""
 
-import asyncio
-import logging
+from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session, sessionmaker
 
+from ..db.base import utcnow
 from ..db.models import Deployment
-from ..flink.errors import FlinkError
 from ..flink.jobmanager import JobManager, RunningJob
 from . import store
+from .alerting import alert_about
 from .deployer import Deployer
 from .status import FAILED, FINISHED, RESTARTING, RUNNING, STOPPED
-
-log = logging.getLogger(__name__)
 
 _GONE_AFTER = 12  # looks without the job. After a restart, a JobManager needs some time to load its jobs
 _ENDS = {
@@ -23,31 +21,15 @@ _ENDS = {
 
 
 class Watcher:
-    def __init__(self, cluster: JobManager, sessions: sessionmaker[Session], deployer: Deployer, every: float) -> None:
+    def __init__(
+        self, cluster: JobManager, sessions: sessionmaker[Session], deployer: Deployer, patience_seconds: float
+    ) -> None:
         self._cluster = cluster
         self._sessions = sessions
         self._deployer = deployer
-        self._every = every
+        self._patience = timedelta(seconds=patience_seconds)
         self._missing: dict[str, int] = {}  # by deployment id
-        self._task: asyncio.Task[None] | None = None
-
-    def start(self) -> None:
-        self._task = asyncio.create_task(self._watch())
-
-    async def close(self) -> None:
-        if self._task:
-            self._task.cancel()
-            await asyncio.wait([self._task])
-
-    async def _watch(self) -> None:
-        while True:
-            try:
-                await self.look()
-            except FlinkError:
-                pass  # the cluster does not answer: nothing new is known about the jobs
-            except Exception:
-                log.exception("Could not look at the jobs")
-            await asyncio.sleep(self._every)
+        self._restarting: dict[str, datetime | None] = {}  # since when; None once somebody was told
 
     async def look(self) -> None:
         found = await self._cluster.jobs()
@@ -56,6 +38,7 @@ class Watcher:
                 # The deployer writes about the job that it is working on.
                 if not self._deployer.is_busy(deployment.job_id):
                     await self._compare(deployment, found)
+                    self._tell(db, deployment)
                     db.commit()
 
     async def _compare(self, deployment: Deployment, found: list[RunningJob]) -> None:
@@ -78,3 +61,16 @@ class Watcher:
                 deployment.state_bytes = state.size
         else:
             deployment.status, deployment.note = RESTARTING, await self._cluster.last_error(job.id)
+
+    def _tell(self, db: Session, deployment: Deployment) -> None:
+        """An alert when a job has failed, or when it tries to start again for too long."""
+        if deployment.status == RESTARTING:
+            since = self._restarting.setdefault(deployment.id, utcnow())
+            if since is None or utcnow() - since < self._patience:
+                return
+            self._restarting[deployment.id] = None
+            alert_about(db, deployment, f"cannot start again: {deployment.note}")
+            return
+        self._restarting.pop(deployment.id, None)
+        if deployment.status == FAILED:
+            alert_about(db, deployment, f"has failed: {deployment.note}")

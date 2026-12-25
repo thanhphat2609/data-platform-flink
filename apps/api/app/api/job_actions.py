@@ -9,10 +9,12 @@ from ..db.models import Deployment, JobVersion
 from ..jobs import store
 from ..jobs.deployer import Busy
 from ..jobs.logs import lines_of
+from ..jobs.reviews import why_not
 from ..jobs.statements import Start
 from ..jobs.status import ACTIVE, STOPPING
+from ..operations.audit import record
 from ..tables.ddl import ReadFrom
-from .deps import Db, Me, Platform
+from .deps import Db, Editor, Me, Platform, must_be_theirs
 from .jobs import JobOut, find_job, job_out
 
 router = APIRouter(prefix="/jobs/{job_id}", tags=["jobs"])
@@ -37,10 +39,14 @@ class Log(BaseModel):
 
 
 @router.post("/deploy", status_code=202)
-async def deploy(job_id: str, body: Deploy, me: Me, db: Db, platform: Platform) -> JobOut:
+async def deploy(job_id: str, body: Deploy, me: Editor, db: Db, platform: Platform) -> JobOut:
     job = find_job(db, job_id)
-    if db.get(JobVersion, (job_id, body.version)) is None:
+    must_be_theirs(me, job)
+    version = db.get(JobVersion, (job_id, body.version))
+    if version is None:
         raise HTTPException(404, f"There is no version {body.version}")
+    if reason := why_not(version):
+        raise HTTPException(409, reason)
     if platform.deployer.is_busy(job_id):
         raise HTTPException(409, "Wait until the last change of this job is done")
     past = store.deployments(db, job_id)
@@ -50,15 +56,17 @@ async def deploy(job_id: str, body: Deploy, me: Me, db: Db, platform: Platform) 
     start, words = _start(body, past, old)
     new = Deployment(job_id=job_id, version=body.version, started_from=words, started_by=me.email)
     db.add(new)
+    record(db, me, "deployed", f"job {job.name}", f"version {body.version}, from {words}")
     db.commit()
     platform.deployer.deploy(job_id, new, start, old)
     return job_out(db, job, platform)
 
 
 @router.post("/stop", status_code=202)
-async def stop(job_id: str, me: Me, db: Db, platform: Platform) -> JobOut:
+async def stop(job_id: str, me: Editor, db: Db, platform: Platform) -> JobOut:
     """Save the state, then stop."""
     job = find_job(db, job_id)
+    must_be_theirs(me, job)
     past = store.deployments(db, job_id, 1)
     if not past or past[0].status not in ACTIVE or not past[0].flink_job_id:
         raise HTTPException(409, "The job does not run")
@@ -66,6 +74,8 @@ async def stop(job_id: str, me: Me, db: Db, platform: Platform) -> JobOut:
         platform.deployer.stop(past[0], me.email)
     except Busy as error:
         raise HTTPException(409, str(error)) from error
+    record(db, me, "stopped", f"job {job.name}")
+    db.commit()
     answer = job_out(db, job, platform)
     answer.deployments[0].status = STOPPING
     return answer

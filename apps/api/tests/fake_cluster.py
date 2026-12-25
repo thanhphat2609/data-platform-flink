@@ -1,5 +1,6 @@
 """A stand-in for the JobManager of the jobs cluster. Jobs that the fake gateway starts show up here."""
 
+import json
 import time
 from dataclasses import dataclass, field
 from uuid import uuid4
@@ -10,6 +11,14 @@ from .fake_gateway import FakeGateway
 
 TRACE = "org.apache.flink.runtime.JobException: Recovery is suppressed\nCaused by: java.lang.RuntimeException: {}"
 
+METRICS = {
+    "Source__orders[1].numRecordsOutPerSecond": 50.0,
+    "Source__orders[1].pendingRecords": 1200.0,
+    "totals[3]__Writer.numRecordsInPerSecond": 5.0,
+    "busyTimeMsPerSecond": 250.0,
+    "numRecordsOutPerSecond": 99.0,
+}
+
 
 @dataclass
 class FakeJob:
@@ -18,6 +27,7 @@ class FakeJob:
     state: str = "RUNNING"
     error: str = ""
     checkpoint: str | None = None
+    tasks_wait: bool = False  # it says RUNNING, but its tasks do not run
 
 
 @dataclass
@@ -29,6 +39,7 @@ class FakeCluster:
     slow: bool = False  # batch jobs go on until the test ends them; else they are over at once
     jobs: dict[str, FakeJob] = field(default_factory=dict)
     log: str = ""
+    deleted_states: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.gateway.on_insert = self._start
@@ -61,14 +72,25 @@ class FakeCluster:
             return httpx.Response(200, json={"taskmanagers": [{"id": "worker"}]})
         if path == "/taskmanagers/worker/log":
             return httpx.Response(200, text=self.log)
+        if path == "/savepoint-disposal":
+            self.deleted_states.append(json.loads(request.content)["savepoint-path"])
+            return httpx.Response(202, json={"request-id": "1"})
+        if path == "/savepoint-disposal/1":
+            return httpx.Response(200, json={"status": {"id": "COMPLETED"}, "operation": {}})
         job_id, _, rest = path.removeprefix("/jobs/").partition("/")
         if job_id not in self.jobs:
             return httpx.Response(404, json={"errors": ["Job not found"]})
+        if rest == "vertices/1/subtasks/metrics":
+            wanted = request.url.params.get("get", "").split(",")
+            numbers = [{"id": name, "sum": n, "max": n} for name, n in METRICS.items() if name in wanted]
+            return httpx.Response(200, json=numbers if "get" in request.url.params else [{"id": n} for n in METRICS])
         return self._of_job(job_id, self.jobs[job_id], method, rest)
 
     def _of_job(self, job_id: str, job: FakeJob, method: str, rest: str) -> httpx.Response:
         if method == "PATCH":
             job.state = "CANCELED"
+        elif not rest:
+            return httpx.Response(200, json={"vertices": [{"id": "1"}]})
         elif rest == "stop":
             if not self.refuse_savepoint:
                 job.state = "FINISHED"
@@ -89,5 +111,5 @@ class FakeCluster:
 
     def _line(self, job_id: str) -> dict:
         job = self.jobs[job_id]
-        tasks = {"total": 2, "running": 2 if job.state == "RUNNING" else 0, "finished": 0}
+        tasks = {"total": 2, "running": 2 if job.state == "RUNNING" and not job.tasks_wait else 0, "finished": 0}
         return {"jid": job_id, "name": job.name, "state": job.state, "tasks": tasks}

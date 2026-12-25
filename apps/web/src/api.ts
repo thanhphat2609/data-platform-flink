@@ -1,7 +1,9 @@
 // The one place that talks to the API. The browser sends its session cookie by itself.
 import type * as T from "./types";
+import type * as O from "./types.operations";
 
 export type * from "./types";
+export type * from "./types.operations";
 
 export class ApiError extends Error {
   constructor(
@@ -44,6 +46,7 @@ export const api = {
   signIn: (email: string, password: string) => call<T.Person>("POST", "/auth/sign-in", { email, password }),
   signOut: () => call<void>("POST", "/auth/sign-out"),
   me: () => call<T.Person>("GET", "/auth/me"),
+  changePassword: (old: string, password: string) => call<void>("POST", "/auth/password", { old, new: password }),
 
   tables: () => call<T.StreamTable[]>("GET", "/tables"),
   createTable: (table: T.TableInput & { create_topic?: boolean }) => call<T.StreamTable>("POST", "/tables", table),
@@ -107,5 +110,25 @@ export const api = {
   taskLog: (id: string, task: string) =>
     call<{ lines: string[] }>("GET", `/runs/${id}/log?${new URLSearchParams({ task })}`),
 
-  liveCluster: () => call<T.Cluster>("GET", "/cluster/live"),
+  liveCluster: () => call<O.Cluster>("GET", "/cluster/live"),
+  jobsCluster: () => call<O.Cluster>("GET", "/cluster/jobs"),
+  samples: (job: string, hours: number) => call<O.Sample[]>("GET", `/jobs/${job}/samples?hours=${hours}`),
+  trouble: () => call<O.Trouble[]>("GET", "/trouble"),
+  alerts: () => call<O.Alert[]>("GET", "/alerts"),
+  alertChannels: () => call<O.AlertChannel[]>("GET", "/alert-channels"),
+  addAlertChannel: (channel: { name: string; team: string | null; url: string }) =>
+    call<O.AlertChannel>("POST", "/alert-channels", channel),
+  deleteAlertChannel: (id: string) => call<void>("DELETE", `/alert-channels/${id}`),
+
+  reviews: () => call<O.Review[]>("GET", "/reviews"),
+  decide: ({ kind, job_id, number }: O.Review, approve: boolean, note: string) =>
+    call<void>("POST", `/reviews/${kind}/${job_id}/${number}`, { approve, note }),
+  audit: (search: string, before?: number) =>
+    call<O.AuditEvent[]>("GET", `/audit?${new URLSearchParams({ search, ...(before && { before: `${before}` }) })}`),
+
+  people: () => call<T.Person[]>("GET", "/people"),
+  addPerson: (person: T.PersonInput & { email: string; password: string }) => call<T.Person>("POST", "/people", person),
+  changePerson: (id: string, person: T.PersonInput) => call<T.Person>("PUT", `/people/${id}`, person),
+  resetPassword: (id: string, password: string) => call<void>("POST", `/people/${id}/password`, { password }),
+  deletePerson: (id: string) => call<void>("DELETE", `/people/${id}`),
 };

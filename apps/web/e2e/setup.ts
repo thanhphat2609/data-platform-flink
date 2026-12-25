@@ -14,6 +14,9 @@ export default async function setup(config: FullConfig) {
   await Promise.all([stopJobs(api), clearBatchJobs(api)]);
   for (const kind of ["worksheets", "jobs", "tables", "connections"])
     for (const { id } of await (await api.get(`/api/v1/${kind}`)).json()) await api.delete(`/api/v1/${kind}/${id}`);
+  const me = await signedIn.json();
+  for (const { id } of await (await api.get("/api/v1/people")).json())
+    if (id !== me.id) await api.delete(`/api/v1/people/${id}`);
   await api.storageState({ path: storageState as string });
   await api.dispose();
 }

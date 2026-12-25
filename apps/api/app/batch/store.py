@@ -7,7 +7,10 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
-from ..db.models import BatchJob, BatchVersion, Run, TaskRun, utcnow
+from ..config import Settings
+from ..db.base import utcnow
+from ..db.models import BatchJob, BatchVersion, Run, TaskRun, User
+from ..jobs.reviews import APPROVED, first_review
 from .schedule import Period, next_times
 from .status import OVER, QUEUED, RUNNING, SUCCEEDED, WAITING
 
@@ -18,11 +21,16 @@ def versions(db: Session, job_id: str) -> list[BatchVersion]:
     return list(db.scalars(mine.order_by(BatchVersion.number.desc())))
 
 
-def newest_tasks(db: Session) -> dict[str, list[dict[str, Any]]]:
-    """The tasks of the newest version, by job id."""
+def in_use(db: Session) -> list[BatchVersion]:
+    """The newest version of each job, and the newest one that may run."""
     newest = select(BatchVersion).ext(distinct_on(BatchVersion.job_id))
-    found = db.scalars(newest.order_by(BatchVersion.job_id, BatchVersion.number.desc()))
-    return {version.job_id: version.tasks for version in found}
+    newest = newest.order_by(BatchVersion.job_id, BatchVersion.number.desc())
+    return [*db.scalars(newest), *db.scalars(newest.where(BatchVersion.review == APPROVED))]
+
+
+def runnable(db: Session, job_id: str) -> BatchVersion | None:
+    """The newest version that was approved."""
+    return next((version for version in versions(db, job_id) if version.review == APPROVED), None)
 
 
 def newest_runs(db: Session) -> dict[str, Run]:
@@ -42,12 +50,15 @@ def task_runs(db: Session, run_id: str) -> dict[str, TaskRun]:
     return {task.name: task for task in db.scalars(select(TaskRun).where(TaskRun.run_id == run_id))}
 
 
-def save_tasks(db: Session, job: BatchJob, tasks: list[dict[str, Any]], by: str) -> None:
+def save_tasks(db: Session, job: BatchJob, tasks: list[dict[str, Any]], by: User, settings: Settings) -> bool:
     """Makes a new version, if the tasks are not the same as before."""
     before = versions(db, job.id)[:1]
-    if not before or before[0].tasks != tasks:
-        number = before[0].number + 1 if before else 1
-        db.add(BatchVersion(job_id=job.id, number=number, tasks=tasks, created_by=by))
+    if before and before[0].tasks == tasks:
+        return False
+    number = before[0].number + 1 if before else 1
+    review = first_review(by, settings)
+    db.add(BatchVersion(job_id=job.id, number=number, tasks=tasks, created_by=by.email, **review))
+    return True
 
 
 def plan_next(job: BatchJob) -> None:
@@ -55,13 +66,15 @@ def plan_next(job: BatchJob) -> None:
     job.next_at = next(next_times(job.cron, job.time_zone, utcnow())) if job.cron and not job.paused else None
 
 
-def add_run(db: Session, job: BatchJob, period: Period, by: str) -> Run:
-    """A run always uses the newest version. It starts when the runs before it are over."""
-    version = db.scalar(select(func.max(BatchVersion.number)).where(BatchVersion.job_id == job.id))
-    run = Run(job_id=job.id, version=version, started_by=by, period_start=period[0], period_end=period[1])
+def add_run(db: Session, job: BatchJob, period: Period, by: str) -> Run | None:
+    """With the newest version that may run; None if there is none. It starts when the runs before it are over."""
+    version = runnable(db, job.id)
+    if version is None:
+        return None
+    run = Run(job_id=job.id, version=version.number, started_by=by, period_start=period[0], period_end=period[1])
     db.add(run)
     db.flush()
-    for task in db.get_one(BatchVersion, (job.id, version)).tasks:
+    for task in version.tasks:
         db.add(TaskRun(run_id=run.id, name=task["name"], tries_left=job.retries))
     return run
 

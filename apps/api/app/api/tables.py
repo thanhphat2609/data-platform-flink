@@ -10,9 +10,10 @@ from sqlalchemy.orm import Session
 
 from ..db.models import Connection, StreamTable
 from ..jobs.store import jobs_with
+from ..operations.audit import record
 from ..tables.ddl import DATABASE_TABLE, FIELD, NAME, TOPIC, check_type
 from ..tables.infer import columns_of
-from .deps import Db, Me, Platform
+from .deps import Db, Editor, Me, Platform, must_be_theirs
 
 router = APIRouter(tags=["tables"])
 
@@ -89,6 +90,7 @@ class NewTable(TableInput):
 class TableOut(TableInput):
     model_config = ConfigDict(from_attributes=True)
     id: str
+    team: str
     created_by: str
     updated_at: datetime
 
@@ -109,25 +111,33 @@ def list_tables(_: Me, db: Db) -> list[TableOut]:
 
 
 @router.post("/tables", status_code=201)
-async def create(body: NewTable, me: Me, db: Db, platform: Platform) -> TableOut:
+async def create(body: NewTable, me: Editor, db: Db, platform: Platform) -> TableOut:
     if db.scalar(select(StreamTable).where(StreamTable.name == body.name)):
         raise HTTPException(409, f"There is already a table {body.name}")
     _connection_exists(body, db)
     if body.create_topic and body.topic in await asyncio.to_thread(platform.topics.names):
         raise HTTPException(409, f"There is already a topic {body.topic}. Add it under Tables, or take another name")
-    table = StreamTable(created_by=me.email, **body.model_dump(exclude={"create_topic"}))
+    table = StreamTable(created_by=me.email, team=me.team, **body.model_dump(exclude={"create_topic"}))
     if body.connection_id:
         table.connection = db.get_one(Connection, body.connection_id)
     await _check(table, platform)
     if body.create_topic and body.topic:
         size = platform.settings.topic_partitions, platform.settings.topic_replication
         await asyncio.to_thread(platform.topics.create, body.topic, *size, bool(body.key_columns))
+    record(
+        db,
+        me,
+        "added",
+        f"table {table.name}",
+        f"topic {body.topic}" if body.topic else f"database table {body.database_table}",
+    )
     return _save(table, db)
 
 
 @router.put("/tables/{table_id}")
-async def change(table_id: str, body: TableInput, _: Me, db: Db, platform: Platform) -> TableOut:
+async def change(table_id: str, body: TableInput, me: Editor, db: Db, platform: Platform) -> TableOut:
     table = _find(db, table_id)
+    must_be_theirs(me, table)
     if body.name != table.name:
         raise HTTPException(422, "A table keeps its name, because saved queries use it")
     _connection_exists(body, db)
@@ -136,15 +146,18 @@ async def change(table_id: str, body: TableInput, _: Me, db: Db, platform: Platf
     db.flush()
     db.expire(table, ["connection"])
     await _check(table, platform)
+    record(db, me, "changed", f"table {table.name}")
     return _save(table, db)
 
 
 @router.delete("/tables/{table_id}", status_code=204)
-def delete(table_id: str, _: Me, db: Db) -> None:
+def delete(table_id: str, me: Editor, db: Db) -> None:
     table = _find(db, table_id)
+    must_be_theirs(me, table)
     if users := jobs_with(db, table.name):
         raise HTTPException(409, f"Still used by: {', '.join(users)}. Change or delete these jobs first")
     db.delete(table)
+    record(db, me, "deleted", f"table {table.name}")
     db.commit()
 
 

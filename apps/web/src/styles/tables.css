@@ -15,6 +15,8 @@
   white-space: nowrap;
 }
 .table-form {
+  min-width: 0; /* a fieldset is as wide as its content otherwise */
+  margin: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-lg);

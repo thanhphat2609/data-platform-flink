@@ -2,7 +2,7 @@
 
 A self-service data platform for Apache Flink: explore Kafka with live SQL, then turn a working query into a streaming or batch job. It runs on Docker, on one master machine and as many workers as you need.
 
-> **Status: milestone 3 of 9, batch SQL jobs.** You can explore Kafka topics and database tables with SQL in the browser, turn a query into a job that always runs, and build scheduled jobs with several tasks. **Not tested:** SQL Server, real VMs and Azure. See the [roadmap](docs/roadmap.md).
+> **Status: milestone 4 of 9, users and operations.** You can explore Kafka topics and database tables with SQL in the browser, turn a query into a job that always runs, build scheduled jobs with several tasks, and work in teams, with reviews, alerts and charts. **Not tested:** SQL Server, real VMs and Azure. See the [roadmap](docs/roadmap.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/worksheet-dark.png">
@@ -23,16 +23,17 @@ Open http://localhost:8080 and sign in with `admin@example.com` and `local-only-
 SELECT city, COUNT(*) AS orders, SUM(amount) AS amount FROM orders GROUP BY city
 ```
 
-More: [run it on your computer](docs/getting-started/local.md), [live SQL](docs/guides/live-sql.md), [streaming jobs](docs/guides/streaming-jobs.md), [batch jobs](docs/guides/batch-jobs.md).
+More: [run it on your computer](docs/getting-started/local.md), [live SQL](docs/guides/live-sql.md), [streaming jobs](docs/guides/streaming-jobs.md), [batch jobs](docs/guides/batch-jobs.md), [people and reviews](docs/guides/teams.md), [operations](docs/guides/operations.md).
 
 ## How it fits together
 
 ```mermaid
 flowchart LR
   user([You]) --> web
+  api -. alerts .-> chat([Your chat])
   subgraph master[Master machine]
     web[Web app] --> api[API]
-    api --- db[(Postgres<br/>users, tables, jobs, runs)]
+    api --- db[(Postgres<br/>people, tables, jobs, runs)] --> backup[Daily backup]
     api --> gl[SQL Gateway<br/>live] --> jl[JobManager<br/>live]
     api --> gj[SQL Gateway<br/>jobs] --> jj[JobManager<br/>jobs]
     zk[(ZooKeeper<br/>who leads, which jobs run)]
@@ -83,11 +84,20 @@ A batch job runs its tasks in order, by a schedule or after another job.
   <img alt="A run of a batch job: a graph of four tasks that succeeded, and the SQL and log of one of them" src="docs/images/batch-run-light.png">
 </picture>
 
+## For the data team
+
+Roles and teams, a review before a job of another team runs, an audit log, alerts to your chat, charts of each job, daily backups.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/metrics-dark.png">
+  <img alt="Charts of a running job: rows per second, messages that wait, and how busy it is" src="docs/images/metrics-light.png">
+</picture>
+
 Every file is listed in the [codemap](docs/architecture/codemap.md). Reasons are in the [decisions](docs/adr/README.md) and the [research](docs/research/README.md).
 
 ## Security in short
 
-The web app has a sign-in, and people write a `SELECT` only: the platform writes every other statement. Flink itself has no sign-in: whoever reaches its ports can run code. Locally every port is open on `127.0.0.1` only. Do not run this on a server that others can reach.
+The web app has a sign-in with roles, and people write a `SELECT` only: the platform writes every other statement. Flink itself has no sign-in: whoever reaches its ports can run code. Locally every port is open on `127.0.0.1` only. Do not run this on a server that others can reach.
 
 ---
 

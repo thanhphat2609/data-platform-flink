@@ -7,13 +7,16 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..db.models import Deployment, Job, JobVersion
+from ..db.models import Deployment, Job, JobVersion, StreamTable, User
 from ..flink.errors import FlinkError
 from ..flink.statements import NotAllowed, one_select
 from ..jobs import store
+from ..jobs.cleanup import forget_job
 from ..jobs.plan import Plan, check, plan
+from ..jobs.reviews import first_review
 from ..jobs.status import ACTIVE
-from .deps import Db, Me, Platform
+from ..operations.audit import record
+from .deps import Db, Editor, Me, Platform, must_be_theirs
 from .queries import Check, Problem
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -40,6 +43,9 @@ class JobInput(VersionInput):
 class VersionOut(VersionInput):
     model_config = ConfigDict(from_attributes=True)
     number: int
+    review: str
+    reviewed_by: str | None
+    review_note: str
     created_by: str
     created_at: datetime
 
@@ -64,6 +70,7 @@ class JobLine(BaseModel):
     id: str
     name: str
     description: str
+    team: str
     created_by: str
     newest_version: VersionOut
     deployment: DeploymentOut | None  # the newest one
@@ -90,19 +97,19 @@ def list_jobs(_: Me, db: Db) -> list[JobLine]:
 
 
 @router.post("", status_code=201)
-async def create(body: JobInput, me: Me, db: Db, platform: Platform) -> JobOut:
+async def create(body: JobInput, me: Editor, db: Db, platform: Platform) -> JobOut:
     if db.scalar(select(Job).where(Job.name == body.name)):
         raise HTTPException(409, f"There is already a job {body.name}")
-    await _must_work(body, db, platform)
-    job = Job(name=body.name, description=body.description, created_by=me.email)
+    await _must_work(body, me, db, platform)
+    job = Job(name=body.name, description=body.description, team=me.team, created_by=me.email)
     db.add(job)
     db.flush()
-    _add_version(db, job, body, me.email)
+    _add_version(db, job, body, me, platform)
     return job_out(db, job, platform)
 
 
 @router.post("/plan")
-async def plan_query(body: Sql, _: Me, db: Db, platform: Platform) -> Plan:
+async def plan_query(body: Sql, _: Editor, db: Db, platform: Platform) -> Plan:
     """The columns of a query, to make a table for its results."""
     try:
         return await plan(platform.jobs, platform.ddl, db, one_select(body.sql))
@@ -111,7 +118,7 @@ async def plan_query(body: Sql, _: Me, db: Db, platform: Platform) -> Plan:
 
 
 @router.post("/check")
-async def check_job(body: SqlAndOutput, _: Me, db: Db, platform: Platform) -> Check:
+async def check_job(body: SqlAndOutput, _: Editor, db: Db, platform: Platform) -> Check:
     """Does the query run, and do its columns fit the table it writes to?"""
     try:
         await check(platform.jobs, platform.ddl, db, one_select(body.sql), body.output)
@@ -128,20 +135,23 @@ def read(job_id: str, _: Me, db: Db, platform: Platform) -> JobOut:
 
 
 @router.post("/{job_id}/versions", status_code=201)
-async def add_version(job_id: str, body: VersionInput, me: Me, db: Db, platform: Platform) -> JobOut:
+async def add_version(job_id: str, body: VersionInput, me: Editor, db: Db, platform: Platform) -> JobOut:
     job = find_job(db, job_id)
-    await _must_work(body, db, platform)
-    _add_version(db, job, body, me.email)
+    must_be_theirs(me, job)
+    await _must_work(body, me, db, platform)
+    _add_version(db, job, body, me, platform)
     return job_out(db, job, platform)
 
 
 @router.delete("/{job_id}", status_code=204)
-def delete(job_id: str, _: Me, db: Db) -> None:
+def delete(job_id: str, me: Editor, db: Db) -> None:
     job = find_job(db, job_id)
+    must_be_theirs(me, job)
     newest = store.deployments(db, job_id, 1)
     if newest and newest[0].status in ACTIVE:
         raise HTTPException(409, "Stop the job first")
-    db.delete(job)
+    forget_job(db, job)
+    record(db, me, "deleted", f"job {job.name}")
     db.commit()
 
 
@@ -167,17 +177,27 @@ def _line(job: Job, version: JobVersion, deployment: Deployment | None) -> JobLi
         id=job.id,
         name=job.name,
         description=job.description,
+        team=job.team,
         created_by=job.created_by,
         newest_version=VersionOut.model_validate(version),
         deployment=DeploymentOut.model_validate(deployment) if deployment else None,
     )
 
 
-async def _must_work(body: VersionInput, db: Session, platform: Platform) -> None:
+async def _must_work(body: VersionInput, me: User, db: Session, platform: Platform) -> None:
     """A version that Flink refuses is not saved. FlinkError becomes the answer 422."""
+    may_write_to(db, me, body.output)
     await check(platform.jobs, platform.ddl, db, body.sql, body.output)
 
 
-def _add_version(db: Session, job: Job, body: VersionInput, by: str) -> None:
-    store.add_version(db, job, created_by=by, **body.model_dump(include=set(VersionInput.model_fields)))
+def may_write_to(db: Session, me: User, output: str) -> None:
+    table = db.scalar(select(StreamTable).where(StreamTable.name == output))
+    if table:  # Flink's check says so when there is none
+        must_be_theirs(me, table)
+
+
+def _add_version(db: Session, job: Job, body: VersionInput, me: User, platform: Platform) -> None:
+    fields = body.model_dump(include=set(VersionInput.model_fields))
+    version = store.add_version(db, job, created_by=me.email, **fields, **first_review(me, platform.settings))
+    record(db, me, "saved", f"job {job.name}", ": ".join(filter(None, [f"version {version.number}", version.note])))
     db.commit()

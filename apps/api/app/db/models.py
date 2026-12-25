@@ -1,23 +1,12 @@
-"""What the platform remembers."""
+"""What the platform remembers: people, tables, worksheets, jobs. See operations.py for the rest."""
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
-from uuid import uuid4
 
-from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, Text
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy import JSON, BigInteger, ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-
-def utcnow() -> datetime:
-    return datetime.now(UTC)
-
-
-def new_id() -> str:
-    return uuid4().hex[:12]
-
-
-class Base(DeclarativeBase):
-    type_annotation_map = {datetime: DateTime(timezone=True), str: Text}
+from .base import Base, new_id, utcnow
 
 
 class User(Base):
@@ -26,6 +15,8 @@ class User(Base):
     email: Mapped[str] = mapped_column(unique=True)
     name: Mapped[str]
     password_hash: Mapped[str]
+    role: Mapped[str]  # see users/roles.py
+    team: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
@@ -70,6 +61,7 @@ class StreamTable(Base):
     late_seconds: Mapped[int] = mapped_column(default=5)
     # Which row a message is about. With a key, a new message replaces the older one with the same key.
     key_columns: Mapped[list[str]] = mapped_column(JSON, default=list)
+    team: Mapped[str]  # only its people may change it
     created_by: Mapped[str]
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
     connection: Mapped[Connection | None] = relationship()
@@ -106,6 +98,7 @@ class Job(Base):
     id: Mapped[str] = mapped_column(primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(unique=True)
     description: Mapped[str] = mapped_column(default="")
+    team: Mapped[str]  # only its people may change it
     created_by: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
@@ -121,6 +114,9 @@ class JobVersion(Base):
     parallelism: Mapped[int]
     forget_after_days: Mapped[int]  # state of a key that is not seen for so long is dropped; 0 is never
     note: Mapped[str]
+    review: Mapped[str]  # see jobs/reviews.py
+    reviewed_by: Mapped[str | None]
+    review_note: Mapped[str] = mapped_column(default="")
     created_by: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
@@ -159,6 +155,7 @@ class BatchJob(Base):
     retries: Mapped[int]
     retry_minutes: Mapped[int]
     max_minutes: Mapped[int]  # a task that takes longer is stopped
+    team: Mapped[str]  # only its people may change it
     created_by: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
@@ -170,6 +167,9 @@ class BatchVersion(Base):
     job_id: Mapped[str] = mapped_column(ForeignKey("batch_jobs.id", ondelete="CASCADE"), primary_key=True)
     number: Mapped[int] = mapped_column(primary_key=True)
     tasks: Mapped[list[dict[str, Any]]] = mapped_column(JSON)  # see batch/tasks.py
+    review: Mapped[str]  # see jobs/reviews.py
+    reviewed_by: Mapped[str | None]
+    review_note: Mapped[str] = mapped_column(default="")
     created_by: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 

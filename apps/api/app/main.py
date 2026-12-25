@@ -6,7 +6,23 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from .api import auth, batch_jobs, batch_runs, cluster, connections, job_actions, jobs, queries, tables, worksheets
+from .api import (
+    alerts,
+    audit,
+    auth,
+    batch_jobs,
+    batch_runs,
+    cluster,
+    connections,
+    health,
+    job_actions,
+    jobs,
+    people,
+    queries,
+    reviews,
+    tables,
+    worksheets,
+)
 from .config import Settings
 from .connections.secrets import Unreadable
 from .db.session import migrate
@@ -25,20 +41,21 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     with services.sessions() as db:
         create_first_admin(db, settings.admin_email, settings.admin_password)
         close_forgotten(db)
-    services.watcher.start()
-    services.batch.start()
+    services.start()
     yield
     await services.close()
 
 
 app = FastAPI(title="Data Platform Flink", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
 api = APIRouter(prefix="/api/v1")
-for part in (auth, connections, tables, worksheets, queries, jobs, job_actions, batch_jobs, batch_runs, cluster):
+building = (connections, tables, worksheets, queries, jobs, job_actions, batch_jobs, batch_runs)
+operating = (people, reviews, alerts, audit, health, cluster)
+for part in (auth, *building, *operating):
     api.include_router(part.router)
 
 
 @api.get("/health", tags=["health"])
-def health() -> dict[str, str]:
+def is_alive() -> dict[str, str]:
     return {"status": "ok"}
 
 

@@ -6,7 +6,7 @@ A job is a query that always runs. It reads from Kafka, and writes its results i
 
 1. Try the query in a [worksheet](live-sql.md) until the rows are right. Press **Save as job**.
 2. **Write the results to**: choose a table, or **New Kafka table for these results**. The platform takes the columns from your query and creates the topic.
-3. **Save job**. Flink checks it first. Nothing runs yet.
+3. **Save job**. Flink checks it first. Nothing runs yet. If you are an editor, an admin [looks at it](teams.md#reviews) next.
 4. **Deploy**.
 
 | Field | What it means |
@@ -52,4 +52,4 @@ A lost worker needs nothing from you: the job goes on from its last saved state 
 - In Kafka's tools the job's reading position is under the group `data-platform-flink-` and the id of the job.
 - After a crash, a result can be written twice. In a table with a key this does no harm.
 - A Kafka partition that is quiet for 60 seconds does not hold back time windows.
-- **Not there yet:** old saved state is not deleted, and there are no alerts (milestone 4).
+- Charts, alerts and old saved state: [Operations](operations.md).

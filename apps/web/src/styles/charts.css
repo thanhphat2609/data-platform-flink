@@ -1,0 +1,127 @@
+/* Charts (components/LineChart.tsx) and the choice of their time. Colors come only from tokens.css. */
+.range {
+  display: inline-flex;
+  margin-bottom: var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.range__choice {
+  padding: 6px 12px;
+  color: var(--color-muted-foreground);
+  background: var(--color-card);
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.range__choice[aria-pressed="true"] {
+  color: var(--color-foreground);
+  background: var(--color-muted);
+  font-weight: 500;
+}
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  gap: var(--space-md);
+}
+.chart {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-md);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+.chart__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-height: 44px;
+}
+.chart__hint {
+  display: block;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+.chart__legend {
+  display: flex;
+  gap: var(--space-md);
+  font-size: 12px;
+}
+.chart__key {
+  display: inline-block;
+  width: 14px;
+  height: 2px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.chart__key--1 {
+  background: var(--chart-1);
+}
+.chart__key--2 {
+  background: var(--chart-2);
+}
+.chart__box {
+  position: relative;
+}
+.chart__box svg {
+  display: block;
+}
+.chart__grid {
+  stroke: var(--color-border);
+}
+.chart__cross {
+  stroke: var(--color-muted-foreground);
+}
+.chart__text {
+  fill: var(--color-muted-foreground);
+  font-size: 11px;
+}
+.chart__text--y {
+  text-anchor: end;
+}
+.chart__line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.chart__line--1 {
+  stroke: var(--chart-1);
+}
+.chart__line--2 {
+  stroke: var(--chart-2);
+}
+.chart__dot {
+  stroke: var(--color-card);
+  stroke-width: 2;
+}
+.chart__dot--1 {
+  fill: var(--chart-1);
+}
+.chart__dot--2 {
+  fill: var(--chart-2);
+}
+.chart__tip {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  margin-left: var(--space-sm);
+  padding: 6px 10px;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.chart__tip--left {
+  margin-left: calc(-1 * var(--space-sm));
+  transform: translateX(-100%);
+}
+.chart__table {
+  max-height: 180px;
+  overflow: auto;
+}
