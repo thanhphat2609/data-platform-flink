@@ -11,6 +11,8 @@ def test_a_third_worker_joins_by_itself(live: Cluster, jobs: Cluster, python: Cl
     try:
         for cluster, slots in before.items():
             wait_for("three workers", lambda c=cluster: c.overview()["taskmanagers"] == 3)
-            assert cluster.overview()["slots-total"] == slots + slots // 2
+            # Flink counts a new worker a moment before its slots.
+            more = slots + slots // 2
+            wait_for(f"{more} slots", lambda c=cluster, more=more: c.overview()["slots-total"] == more)
     finally:
         stop_worker(3)
