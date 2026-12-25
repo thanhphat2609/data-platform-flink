@@ -1,0 +1,65 @@
+/* Design tokens for Data Platform Flink (see docs/design/design-system.md).
+ * Neutral greys and one accent color, so that status colors stand out. Edit here, not in components. */
+:root {
+  color-scheme: light;
+  --color-primary: #0b6e78;
+  --color-on-primary: #ffffff;
+  --color-secondary: #4338ca;
+  --color-accent: #b45309;
+  --color-background: #fafafa;
+  --color-foreground: #18181b;
+  --color-card: #ffffff;
+  --color-card-foreground: #18181b;
+  --color-muted: #f4f4f5;
+  --color-muted-foreground: #52525b;
+  --color-border: #e4e4e7;
+  --color-destructive: #dc2626;
+  --color-on-destructive: #ffffff;
+  --color-ring: #0b6e78;
+  --font-heading: Inter, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-body: Inter, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --label-height: 16px;
+  --control-height: 36px;
+  --sidebar-width: 232px;
+  --rail-width: 57px;
+}
+
+/* Run status (used for badges: always paired with an icon + text, never color alone) */
+:root {
+  --status-success: #15803d;
+  --status-failed: #dc2626;
+  --status-running: #1d4ed8;
+  --status-queued: #52525b;
+  --status-cancelled: #b45309;
+}
+
+/* Dark mode: <html data-theme="dark">, set by theme.ts from the user's choice or the OS (data tools are used
+   for long sessions). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-primary: #4fc3cf;
+  --color-on-primary: #06262a;
+  --color-secondary: #a5b4fc;
+  --color-accent: #f59e0b;
+  --color-background: #111113;
+  --color-foreground: #e4e4e7;
+  --color-card: #18181b;
+  --color-card-foreground: #e4e4e7;
+  --color-muted: #27272a;
+  --color-muted-foreground: #a1a1aa;
+  --color-border: #303036;
+  --color-ring: #4fc3cf;
+  --color-destructive: #f87171;
+  --color-on-destructive: #18181b;
+  --status-success: #4ade80;
+  --status-failed: #f87171;
+  --status-running: #60a5fa;
+  --status-queued: #a1a1aa;
+  --status-cancelled: #fbbf24;
+}

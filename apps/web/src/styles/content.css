@@ -1,0 +1,32 @@
+/* Lists of things, as tables. Colors come only from tokens.css. */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.table th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--color-muted-foreground);
+  padding: 10px 14px;
+  white-space: nowrap;
+}
+.table td {
+  padding: 10px 14px;
+  border-top: 1px solid var(--color-border);
+}
+.nowrap {
+  white-space: nowrap;
+}
+.table tbody tr:hover {
+  background: var(--color-muted);
+}
+.cell-actions {
+  text-align: right;
+  width: 1%;
+  white-space: nowrap;
+}

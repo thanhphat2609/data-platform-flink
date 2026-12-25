@@ -4,9 +4,12 @@ One **master** machine decides. **Workers** do the work. To get more power, add 
 
 ```mermaid
 flowchart LR
-  user([You]) --> gl & gj
+  user([You]) --> web
   subgraph master[Master machine]
-    gl[SQL Gateway<br/>live] --> jl[JobManager<br/>live]
+    web[Web app] --> api[API]
+    api --- db[(Postgres<br/>users, tables, worksheets)]
+    api --> gl[SQL Gateway<br/>live]
+    gl --> jl[JobManager<br/>live]
     gj[SQL Gateway<br/>jobs] --> jj[JobManager<br/>jobs]
     zk[(ZooKeeper<br/>who leads, which jobs run)]
     jl --- zk
@@ -26,7 +29,17 @@ flowchart LR
   w1 & w2 --> state[(Shared storage<br/>checkpoints, savepoints)]
 ```
 
-The web app, its API and its database join the master in milestone 1. Until then you use the SQL prompt (`make sql`) and Flink's own pages.
+The browser talks to the web app only. The API is the one part that talks to Flink, and it decides which SQL may run.
+
+## How a live query runs
+
+1. The API checks that the text is one `SELECT`, and finds the saved tables that it names.
+2. It opens a session on the live SQL Gateway, creates those tables in it, and starts the query.
+3. It reads the changes that Flink sends (a new row, a changed row, a deleted row) and keeps the rows as they are now.
+4. The browser asks every second: is there something new?
+5. The query stops when you stop it, at 1,000 rows, or after 5 minutes. Then the session is closed and the slot is free.
+
+A user never writes `CREATE TABLE`. The API writes it from the saved table, so nobody can point a table at another server or see its settings.
 
 ## Two clusters
 
@@ -48,6 +61,7 @@ The live cluster does not save state on purpose. When a cluster does, Flink show
 | A worker | After 20 seconds the master notices. The job continues on another worker from its last checkpoint | yes |
 | The JobManager | It starts again, reads the running jobs from ZooKeeper, and continues them | yes |
 | The master machine | Jobs stop until it is back. Their state is safe in shared storage; the list of running jobs is on the master's disk | no |
+| The API | Live queries stop, and their rows are gone. Worksheets, tables and history are in Postgres | partly |
 | Shared storage | Jobs cannot save state, and fail if it stays away | no |
 
 "Continues" means at most the work since the last checkpoint is done again. The other workers need enough free slots for the job.

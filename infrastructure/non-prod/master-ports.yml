@@ -2,6 +2,7 @@
 services:
   node:
     ports:
+      - "127.0.0.1:8080:8080" # the web app
       - "127.0.0.1:8081:8081" # Flink UI, live
       - "127.0.0.1:8082:8082" # Flink UI, jobs
       - "127.0.0.1:8083:8083" # SQL Gateway, live

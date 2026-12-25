@@ -1,11 +1,13 @@
 # Codemap
 
-Where to find what. **Add a line when you add a file**: CI checks that every file in `infrastructure`, `scripts` and `tests` is here.
+Where to find what. **Add a line when you add a file**: CI checks that every file in `apps`, `infrastructure`, `scripts` and `tests` is here.
 
 ## The repository
 
 | Place | What it is |
 |---|---|
+| `apps/api/` | the API |
+| `apps/web/` | the web app |
 | `infrastructure/` | the Flink image, the master, the worker, and the local cluster |
 | `tests/` | tests against a running cluster |
 | `scripts/` | tools for the repository |
@@ -15,6 +17,120 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `Makefile` | the commands: `make help` |
 | `pyproject.toml` | settings of pytest and ruff |
 
+## The API
+
+| File | What it does |
+|---|---|
+| `apps/api/Dockerfile` | The image of the API |
+| `apps/api/.dockerignore` | What the image does not need |
+| `apps/api/pyproject.toml` | What it depends on |
+| `apps/api/uv.lock` | The exact versions |
+| `apps/api/app/main.py` | The server: start, routes, errors of Flink and Kafka as answers |
+| `apps/api/app/config.py` | Settings from `DPF_...` environment variables |
+| `apps/api/app/services.py` | Builds everything the server needs, once |
+| `apps/api/app/api/deps.py` | Who is asking, the database, and the guard against other sites |
+| `apps/api/app/api/auth.py` | Sign in and out |
+| `apps/api/app/api/tables.py` | Tables, topics, and the preview of a topic |
+| `apps/api/app/api/worksheets.py` | A person's worksheets |
+| `apps/api/app/api/queries.py` | Live queries: check, run, read, stop, history |
+| `apps/api/app/api/cluster.py` | Workers and free slots of the live cluster |
+| `apps/api/app/db/models.py` | The tables of the platform's own database |
+| `apps/api/app/db/session.py` | The connection and the migrations |
+| `apps/api/app/flink/gateway.py` | Client of the SQL Gateway: sessions, statements, results page by page |
+| `apps/api/app/flink/errors.py` | Finds the useful sentence, the line and the column in Flink's errors |
+| `apps/api/app/flink/statements.py` | Allows one `SELECT` only; finds the names in a query |
+| `apps/api/app/flink/jobmanager.py` | Client of the JobManager |
+| `apps/api/app/queries/runner.py` | Runs live queries with their limits, and keeps the rows |
+| `apps/api/app/queries/changelog.py` | Turns Flink's changes into the rows as they are now |
+| `apps/api/app/tables/ddl.py` | From a saved table to `CREATE TABLE` |
+| `apps/api/app/tables/infer.py` | Guesses columns and types from JSON messages |
+| `apps/api/app/tables/topics.py` | Lists Kafka topics and reads their newest messages |
+| `apps/api/app/users/passwords.py` | Hashes and checks passwords |
+| `apps/api/app/users/sessions.py` | Sign-in sessions |
+| `apps/api/app/users/first_admin.py` | Creates the first person from the settings |
+| `apps/api/migrations/env.py` | Runs migrations (Alembic) |
+| `apps/api/migrations/script.py.mako` | The template of a new migration |
+| `apps/api/migrations/versions/0001_live_sql.py` | Users, tables, worksheets, history |
+| `apps/api/tests/conftest.py` | The server with a real Postgres and a stand-in for Flink |
+| `apps/api/tests/fake_gateway.py` | The stand-in for the SQL Gateway |
+| `apps/api/tests/test_auth.py` | Sign-in; every route needs a person |
+| `apps/api/tests/test_changelog.py` | Changed and deleted rows |
+| `apps/api/tests/test_ddl.py` | `CREATE TABLE`, and types that try to break out of it |
+| `apps/api/tests/test_infer.py` | Guessing types |
+| `apps/api/tests/test_queries.py` | Rows, stop, limits, errors |
+| `apps/api/tests/test_statements.py` | What may run and what may not |
+| `apps/api/tests/test_tables.py` | Saving tables, wrong input, topics |
+| `apps/api/tests/test_worksheets.py` | Worksheets are private |
+
+## The web app
+
+| File | What it does |
+|---|---|
+| `apps/web/Dockerfile` | Builds the app and serves it with Caddy |
+| `apps/web/.dockerignore` | What the image does not need |
+| `apps/web/Caddyfile` | Serves the files, and sends `/api` to the API |
+| `apps/web/package.json` | Commands and dependencies |
+| `apps/web/package-lock.json` | The exact versions |
+| `apps/web/tsconfig.json` | TypeScript settings |
+| `apps/web/vite.config.ts` | Build, development server |
+| `apps/web/.prettierrc.json` | Formatting |
+| `apps/web/.prettierignore` | What is not formatted |
+| `apps/web/playwright.config.ts` | Settings of the browser tests |
+| `apps/web/index.html` | The page that loads the app |
+| `apps/web/public/favicon.svg` | The icon of the browser tab |
+| `apps/web/src/main.tsx` | Starts the app and loads the styles |
+| `apps/web/src/App.tsx` | The shell and the routes |
+| `apps/web/src/nav.ts` | The pages in the menu |
+| `apps/web/src/brand.ts` | The product's name |
+| `apps/web/src/api.ts` | The only file that calls the API |
+| `apps/web/src/types.ts` | What the API sends and takes |
+| `apps/web/src/auth.tsx` | Who is signed in |
+| `apps/web/src/theme.ts` | Light or dark |
+| `apps/web/src/format.ts` | Dates, times and values in words |
+| `apps/web/src/vite-env.d.ts` | Types of the build tool |
+| `apps/web/src/components/Brand.tsx` | The mark and the name |
+| `apps/web/src/components/Sidebar.tsx` | The menu |
+| `apps/web/src/components/ui.tsx` | Page header, labelled field, loading data |
+| `apps/web/src/components/states.tsx` | Loading, empty, error, not found |
+| `apps/web/src/components/StatusBadge.tsx` | A status as icon, word and color |
+| `apps/web/src/components/Dialog.tsx` | A dialog that keeps the focus inside |
+| `apps/web/src/components/ConfirmDelete.tsx` | Asks before something is deleted |
+| `apps/web/src/components/ErrorBoundary.tsx` | Keeps the menu when a page fails |
+| `apps/web/src/components/SqlEditor.tsx` | The SQL editor: names while typing, mistakes underlined |
+| `apps/web/src/components/editorTheme.ts` | The look of the editor |
+| `apps/web/src/pages/SignInPage.tsx` | Sign in |
+| `apps/web/src/pages/HistoryPage.tsx` | Query history |
+| `apps/web/src/pages/tables/TablesPage.tsx` | The list of tables |
+| `apps/web/src/pages/tables/TableFormPage.tsx` | The page to add or change a table |
+| `apps/web/src/pages/tables/TableForm.tsx` | Its form, filled in from the topic |
+| `apps/web/src/pages/tables/ColumnsEditor.tsx` | The columns in that form |
+| `apps/web/src/pages/worksheets/WorksheetsPage.tsx` | Puts the parts of the worksheet page together |
+| `apps/web/src/pages/worksheets/TableTree.tsx` | Tables and columns at the left |
+| `apps/web/src/pages/worksheets/SheetTabs.tsx` | Tabs: new, rename, delete |
+| `apps/web/src/pages/worksheets/RunBar.tsx` | Run, stop, read from, free slots |
+| `apps/web/src/pages/worksheets/Results.tsx` | The rows, and how the query is doing |
+| `apps/web/src/pages/worksheets/csv.ts` | Saves the rows as CSV |
+| `apps/web/src/pages/worksheets/useWorksheets.ts` | Loads and saves worksheets by itself |
+| `apps/web/src/pages/worksheets/useQuery.ts` | Runs a query and asks for its rows |
+| `apps/web/src/styles/tokens.css` | Colors, fonts, spaces; light and dark |
+| `apps/web/src/styles/base.css` | Basic elements, page header, focus |
+| `apps/web/src/styles/shell.css` | The menu and the main area |
+| `apps/web/src/styles/controls.css` | Buttons, fields, banners |
+| `apps/web/src/styles/content.css` | Lists as tables |
+| `apps/web/src/styles/badges.css` | Status badges |
+| `apps/web/src/styles/states.css` | Loading and empty |
+| `apps/web/src/styles/dialogs.css` | Dialogs |
+| `apps/web/src/styles/sign-in.css` | The sign-in page |
+| `apps/web/src/styles/worksheets.css` | The worksheet page |
+| `apps/web/src/styles/tables.css` | The table pages |
+| `apps/web/e2e/setup.ts` | Signs in, and starts with an empty platform |
+| `apps/web/e2e/helpers.ts` | What several browser tests need |
+| `apps/web/e2e/sign-in.spec.ts` | Sign in and out |
+| `apps/web/e2e/tables.spec.ts` | Add, change and delete a table |
+| `apps/web/e2e/worksheets.spec.ts` | Run, stop, limits, mistakes, saving |
+| `apps/web/e2e/layout.spec.ts` | Phone width, dialogs with the keyboard |
+| `apps/web/e2e/screenshots.spec.ts` | Takes the pictures of the docs |
+
 ## Infrastructure
 
 | File | What it does |
@@ -22,14 +138,14 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `infrastructure/README.md` | What each folder is for |
 | `infrastructure/flink/Dockerfile` | One image for every Flink process: Flink, the Kafka connector, S3 and Azure storage |
 | `infrastructure/flink/shared.yaml` | Flink settings that are the same everywhere |
-| `infrastructure/master/docker-compose.yml` | The master: ZooKeeper, and a JobManager and SQL Gateway for each cluster |
+| `infrastructure/master/docker-compose.yml` | The master: ZooKeeper, a JobManager and SQL Gateway for each cluster, the web app, the API and Postgres |
 | `infrastructure/worker/docker-compose.yml` | A worker: a TaskManager for each cluster |
 
 ## The local cluster
 
 | File | What it does |
 |---|---|
-| `infrastructure/non-prod/cluster.env` | Addresses, storage and sizes of the local cluster |
+| `infrastructure/non-prod/cluster.env` | Addresses, storage, sizes and the first admin of the local cluster |
 | `infrastructure/non-prod/master-ports.yml` | Opens the master's ports on `127.0.0.1` |
 | `infrastructure/non-prod/services.yml` | Object storage, Kafka and the sample orders |
 | `infrastructure/non-prod/sample-data/orders.sql` | The table `orders` for Flink SQL |
@@ -54,3 +170,5 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | File | What it does |
 |---|---|
 | `scripts/check_structure.py` | File size, line length, and this list |
+| `scripts/check_styles.py` | No unused CSS class or token; colors only in tokens.css |
+| `scripts/test-api.sh` | Runs the API's tests with a Postgres of their own |

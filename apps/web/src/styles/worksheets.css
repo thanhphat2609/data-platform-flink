@@ -1,0 +1,224 @@
+/* The worksheet page fills the window: tables at the left; tabs, editor, run bar and rows at the right. */
+.worksheets {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  height: 100%;
+}
+.worksheets__work {
+  display: grid;
+  grid-template-rows: auto minmax(140px, 2fr) auto minmax(180px, 3fr);
+  min-height: 0;
+}
+.worksheets__work > .banner {
+  margin: var(--space-sm);
+}
+.worksheets__work > .empty {
+  grid-row: 1 / -1;
+  align-self: center;
+  justify-self: center;
+}
+.worksheets__editor {
+  min-height: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.sql-editor {
+  height: 100%;
+}
+
+.tree {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  overflow-y: auto;
+  background: var(--color-card);
+  border-right: 1px solid var(--color-border);
+}
+.tree__head,
+.tree__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tree__name,
+.tree__columns button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 2px 4px;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tree__name {
+  flex: 1;
+}
+.tree__name span,
+.tree__columns span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tree__name svg {
+  flex: none;
+}
+.tree__name[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.tree__name:hover,
+.tree__columns button:hover {
+  background: var(--color-muted);
+}
+.tree__columns button {
+  justify-content: space-between;
+  width: 100%;
+  padding-left: 24px;
+  font-size: 12px;
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 0 var(--space-sm);
+  background: var(--color-background);
+  border-bottom: 1px solid var(--color-border);
+}
+.tabs__list {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+}
+.tabs__list input {
+  width: 180px;
+  height: 30px;
+}
+.tabs__tab {
+  padding: 10px 14px;
+  color: var(--color-muted-foreground);
+  border-bottom: 2px solid transparent;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tabs__tab:hover {
+  color: var(--color-foreground);
+}
+.tabs__tab[aria-current="page"] {
+  color: var(--color-foreground);
+  border-bottom-color: var(--color-primary);
+  font-weight: 500;
+}
+
+.run-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-card);
+  border-bottom: 1px solid var(--color-border);
+}
+.run-bar .btn {
+  height: var(--control-height);
+}
+.run-bar__from {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--color-muted-foreground);
+}
+.run-bar__cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.results > .empty {
+  margin: auto;
+  border: 0;
+}
+.results > .banner {
+  margin: var(--space-sm) var(--space-md);
+}
+.results__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+  min-height: 44px;
+  padding: var(--space-xs) var(--space-md);
+}
+.results__download {
+  margin-left: auto;
+}
+.results__wait {
+  padding: var(--space-md);
+}
+.grid {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-card);
+}
+.grid table {
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font:
+    12.5px/1.5 var(--font-mono),
+    monospace;
+}
+.grid th {
+  position: sticky;
+  top: 0;
+  background: var(--color-muted);
+  text-align: left;
+}
+.grid :is(th, td) {
+  max-width: 420px;
+  padding: 5px 14px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--color-border);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.grid .number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .worksheets {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    height: auto;
+  }
+  .worksheets__work {
+    grid-template-rows: auto 220px auto minmax(320px, auto);
+  }
+  .tree {
+    max-height: 220px;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+}
