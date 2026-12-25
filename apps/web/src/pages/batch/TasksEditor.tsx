@@ -88,10 +88,7 @@ export function TasksEditor({ tasks, zone, onChange }: Props) {
           plan={() => api.planTask(task.sql, zone)}
         />
         {lake && (
-          <Field
-            label="Rows that are there already"
-            hint="Replace them for a full copy: rows that are gone go here, too"
-          >
+          <Field label="Rows that are there already" hint="For a full copy: rows deleted in the source go, too">
             <select
               value={task.replace ? "replace" : "add"}
               onChange={(event) => set({ replace: event.target.value === "replace" })}
