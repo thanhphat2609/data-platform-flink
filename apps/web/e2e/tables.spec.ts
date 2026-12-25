@@ -5,7 +5,7 @@ const NAME = "orders_copy";
 test("add a table from a topic, change it, delete it", async ({ page }) => {
   await page.goto("/tables");
   await page.getByRole("link", { name: "Add a table" }).click();
-  await page.getByLabel("Kafka topic").selectOption({ value: "orders" });
+  await page.getByLabel("Kafka topic", { exact: true }).selectOption({ value: "orders" });
   await expect(page.getByLabel("Name of column 1", { exact: true })).toHaveValue("order_id");
   await expect(page.getByLabel("Table name")).toHaveValue("orders");
   await expect(page.getByLabel("Time column")).toHaveValue("order_time");

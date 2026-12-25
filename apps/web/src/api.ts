@@ -77,5 +77,35 @@ export const api = {
   checkJob: (sql: string, output: string) =>
     call<{ problem: T.Problem | null }>("POST", "/jobs/check", { sql, output }),
 
+  connections: () => call<T.Connection[]>("GET", "/connections"),
+  createConnection: (connection: T.ConnectionInput & { password: string }) =>
+    call<T.Connection>("POST", "/connections", connection),
+  /** Without a password, the old one stays. */
+  changeConnection: (id: string, connection: T.ConnectionInput & { password?: string }) =>
+    call<T.Connection>("PUT", `/connections/${id}`, connection),
+  deleteConnection: (id: string) => call<void>("DELETE", `/connections/${id}`),
+  databaseTables: (id: string) => call<string[]>("GET", `/connections/${id}/tables`),
+  databaseTable: (id: string, name: string) =>
+    call<T.DatabaseTable>("GET", `/connections/${id}/tables/${encodeURIComponent(name)}`),
+
+  batchJobs: () => call<T.BatchJobInList[]>("GET", "/batch-jobs"),
+  batchJob: (id: string) => call<T.BatchJob>("GET", `/batch-jobs/${id}`),
+  createBatchJob: (job: T.BatchJobInput) => call<T.BatchJob>("POST", "/batch-jobs", job),
+  changeBatchJob: (id: string, job: T.BatchJobInput) => call<T.BatchJob>("PUT", `/batch-jobs/${id}`, job),
+  deleteBatchJob: (id: string) => call<void>("DELETE", `/batch-jobs/${id}`),
+  pauseBatchJob: (id: string, paused: boolean) => call<T.BatchJob>("POST", `/batch-jobs/${id}/pause`, { paused }),
+  startRuns: (id: string, days: { first_day?: string; last_day?: string }) =>
+    call<T.RunLine[]>("POST", `/batch-jobs/${id}/runs`, days),
+  nextTimes: (cron: string, zone: string) =>
+    call<string[]>("GET", `/batch-jobs/next-times?${new URLSearchParams({ cron, time_zone: zone })}`),
+  planTask: (sql: string, time_zone: string) => call<T.Plan>("POST", "/batch-jobs/plan", { sql, time_zone }),
+  checkTask: (sql: string, output: string, time_zone: string) =>
+    call<{ problem: T.Problem | null }>("POST", "/batch-jobs/check", { sql, output, time_zone }),
+  batchRun: (id: string) => call<T.Run>("GET", `/runs/${id}`),
+  cancelRun: (id: string) => call<T.Run>("POST", `/runs/${id}/cancel`),
+  runAgain: (id: string) => call<T.Run>("POST", `/runs/${id}/again`),
+  taskLog: (id: string, task: string) =>
+    call<{ lines: string[] }>("GET", `/runs/${id}/log?${new URLSearchParams({ task })}`),
+
   liveCluster: () => call<T.Cluster>("GET", "/cluster/live"),
 };

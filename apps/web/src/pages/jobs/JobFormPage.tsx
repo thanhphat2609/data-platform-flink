@@ -17,9 +17,9 @@ export function JobFormPage() {
     <>
       <Link className="back" to={id ? `/jobs/${id}` : "/jobs"}>
         <ArrowLeft size={14} aria-hidden="true" />
-        {job?.name ?? "Jobs"}
+        {job?.name ?? "Streaming jobs"}
       </Link>
-      <PageHeader title={id ? `New version of ${job?.name ?? "the job"}` : "New job"} />
+      <PageHeader title={id ? `New version of ${job?.name ?? "the job"}` : "New streaming job"} />
       <ErrorBanner error={error} onRetry={() => void reload()} />
       {id && !job && !error && <Loading what="the job" />}
       {(!id || job) && <JobForm job={job ?? undefined} start={job?.newest_version ?? empty} />}

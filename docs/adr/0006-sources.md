@@ -1,6 +1,6 @@
 # 0006 Read databases directly, not through Kafka
 
-**Status:** accepted. Built in milestones 3 (batch) and 6 (continuous copies).
+**Status:** accepted. The batch part is built (milestone 3); continuous copies come with milestone 6.
 
 ## Context
 

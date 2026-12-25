@@ -17,7 +17,7 @@ export function JobsPage() {
   const { data, error, reload } = useLoad(api.jobs, 5000);
   return (
     <>
-      <PageHeader title="Jobs">{data && data.length > 0 && add}</PageHeader>
+      <PageHeader title="Streaming jobs">{data && data.length > 0 && add}</PageHeader>
       <p className="lead">A job runs its query all the time and writes the results into a table.</p>
       <ErrorBanner error={error} onRetry={() => void reload()} />
       {!data && !error && <Loading what="jobs" />}

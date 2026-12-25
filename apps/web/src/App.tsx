@@ -5,6 +5,10 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Sidebar } from "./components/Sidebar";
 import { Loading, NotFound } from "./components/states";
 import { HistoryPage } from "./pages/HistoryPage";
+import { BatchJobPage } from "./pages/batch/BatchJobPage";
+import { BatchJobsPage } from "./pages/batch/BatchJobsPage";
+import { RunPage } from "./pages/batch/RunPage";
+import { ConnectionsPage } from "./pages/connections/ConnectionsPage";
 import { JobPage } from "./pages/jobs/JobPage";
 import { JobsPage } from "./pages/jobs/JobsPage";
 import { TableFormPage } from "./pages/tables/TableFormPage";
@@ -12,6 +16,9 @@ import { TablesPage } from "./pages/tables/TablesPage";
 
 // These pages have the code editor, which is large: load it only when somebody opens one.
 const JobFormPage = lazy(() => import("./pages/jobs/JobFormPage").then((module) => ({ default: module.JobFormPage })));
+const BatchJobFormPage = lazy(() =>
+  import("./pages/batch/BatchJobFormPage").then((module) => ({ default: module.BatchJobFormPage })),
+);
 const WorksheetsPage = lazy(() =>
   import("./pages/worksheets/WorksheetsPage").then((module) => ({ default: module.WorksheetsPage })),
 );
@@ -41,6 +48,12 @@ function Shell() {
               <Route path="/jobs/new" element={<JobFormPage />} />
               <Route path="/jobs/:id" element={<JobPage />} />
               <Route path="/jobs/:id/edit" element={<JobFormPage />} />
+              <Route path="/batch" element={<BatchJobsPage />} />
+              <Route path="/batch/new" element={<BatchJobFormPage />} />
+              <Route path="/batch/:id" element={<BatchJobPage />} />
+              <Route path="/batch/:id/edit" element={<BatchJobFormPage />} />
+              <Route path="/batch/:job/runs/:id" element={<RunPage />} />
+              <Route path="/connections" element={<ConnectionsPage />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>

@@ -105,7 +105,7 @@ async def create(body: JobInput, me: Me, db: Db, platform: Platform) -> JobOut:
 async def plan_query(body: Sql, _: Me, db: Db, platform: Platform) -> Plan:
     """The columns of a query, to make a table for its results."""
     try:
-        return await plan(platform.jobs, db, one_select(body.sql), platform.settings.kafka_bootstrap)
+        return await plan(platform.jobs, platform.ddl, db, one_select(body.sql))
     except NotAllowed as error:
         raise HTTPException(422, str(error)) from error
 
@@ -114,7 +114,7 @@ async def plan_query(body: Sql, _: Me, db: Db, platform: Platform) -> Plan:
 async def check_job(body: SqlAndOutput, _: Me, db: Db, platform: Platform) -> Check:
     """Does the query run, and do its columns fit the table it writes to?"""
     try:
-        await check(platform.jobs, db, one_select(body.sql), body.output, platform.settings.kafka_bootstrap)
+        await check(platform.jobs, platform.ddl, db, one_select(body.sql), body.output)
     except NotAllowed as error:
         return Check(problem=Problem(message=str(error)))
     except FlinkError as error:
@@ -175,7 +175,7 @@ def _line(job: Job, version: JobVersion, deployment: Deployment | None) -> JobLi
 
 async def _must_work(body: VersionInput, db: Session, platform: Platform) -> None:
     """A version that Flink refuses is not saved. FlinkError becomes the answer 422."""
-    await check(platform.jobs, db, body.sql, body.output, platform.settings.kafka_bootstrap)
+    await check(platform.jobs, platform.ddl, db, body.sql, body.output)
 
 
 def _add_version(db: Session, job: Job, body: VersionInput, by: str) -> None:

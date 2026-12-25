@@ -1,10 +1,11 @@
 """What the platform remembers."""
 
 from datetime import UTC, datetime
+from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, Text
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 def utcnow() -> datetime:
@@ -37,14 +38,33 @@ class UserSession(Base):
     expires_at: Mapped[datetime]
 
 
+class Connection(Base):
+    """How to reach a database of somebody else."""
+
+    __tablename__ = "connections"
+    id: Mapped[str] = mapped_column(primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(unique=True)
+    kind: Mapped[str]  # "mysql" or "sqlserver"
+    host: Mapped[str]
+    port: Mapped[int]
+    database: Mapped[str]
+    username: Mapped[str]
+    password: Mapped[str]  # locked, see connections/secrets.py
+    tls: Mapped[str]  # "verify" checks the certificate, "trust" takes any
+    created_by: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
 class StreamTable(Base):
-    """A Kafka topic with names and types for its fields, so that SQL can read it."""
+    """A Kafka topic, or a table in a database, with names and types for its fields, so that SQL can read it."""
 
     __tablename__ = "stream_tables"
     id: Mapped[str] = mapped_column(primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(unique=True)
     description: Mapped[str] = mapped_column(default="")
-    topic: Mapped[str]
+    topic: Mapped[str | None]  # this, or the next two
+    connection_id: Mapped[str | None] = mapped_column(ForeignKey("connections.id"))
+    database_table: Mapped[str | None]
     columns: Mapped[list[dict[str, str]]] = mapped_column(JSON)  # [{"name": ..., "type": ...}]
     time_column: Mapped[str | None]  # event time: needed for windows
     late_seconds: Mapped[int] = mapped_column(default=5)
@@ -52,6 +72,7 @@ class StreamTable(Base):
     key_columns: Mapped[list[str]] = mapped_column(JSON, default=list)
     created_by: Mapped[str]
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
+    connection: Mapped[Connection | None] = relationship()
 
 
 class Worksheet(Base):
@@ -120,4 +141,65 @@ class Deployment(Base):
     state_bytes: Mapped[int | None] = mapped_column(BigInteger)
     started_by: Mapped[str]
     started_at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+    ended_at: Mapped[datetime | None]
+
+
+class BatchJob(Base):
+    """Tasks that run one after another, by a schedule, after another job, or by hand."""
+
+    __tablename__ = "batch_jobs"
+    id: Mapped[str] = mapped_column(primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(unique=True)
+    description: Mapped[str] = mapped_column(default="")
+    cron: Mapped[str | None]
+    time_zone: Mapped[str]
+    after_id: Mapped[str | None] = mapped_column(ForeignKey("batch_jobs.id"))  # runs when this job has succeeded
+    paused: Mapped[bool] = mapped_column(default=False)
+    next_at: Mapped[datetime | None]
+    retries: Mapped[int]
+    retry_minutes: Mapped[int]
+    max_minutes: Mapped[int]  # a task that takes longer is stopped
+    created_by: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class BatchVersion(Base):
+    """The tasks of a batch job. A version never changes: an edit makes the next one."""
+
+    __tablename__ = "batch_versions"
+    job_id: Mapped[str] = mapped_column(ForeignKey("batch_jobs.id", ondelete="CASCADE"), primary_key=True)
+    number: Mapped[int] = mapped_column(primary_key=True)
+    tasks: Mapped[list[dict[str, Any]]] = mapped_column(JSON)  # see batch/tasks.py
+    created_by: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class Run(Base):
+    """One run of a batch job, for one period of time."""
+
+    __tablename__ = "runs"
+    id: Mapped[str] = mapped_column(primary_key=True, default=new_id)
+    job_id: Mapped[str] = mapped_column(ForeignKey("batch_jobs.id", ondelete="CASCADE"), index=True)
+    version: Mapped[int]
+    status: Mapped[str] = mapped_column(default="queued", index=True)  # see batch/status.py
+    started_by: Mapped[str]  # in words, such as "the schedule"
+    period_start: Mapped[datetime]
+    period_end: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+    started_at: Mapped[datetime | None]
+    ended_at: Mapped[datetime | None]
+
+
+class TaskRun(Base):
+    __tablename__ = "task_runs"
+    id: Mapped[str] = mapped_column(primary_key=True, default=new_id)
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str]
+    status: Mapped[str] = mapped_column(default="waiting")
+    note: Mapped[str] = mapped_column(default="")
+    attempt: Mapped[int] = mapped_column(default=0)  # how often it was started
+    tries_left: Mapped[int]
+    not_before: Mapped[datetime | None]  # when to try again
+    flink_job_id: Mapped[str | None]
+    started_at: Mapped[datetime | None]  # the last attempt
     ended_at: Mapped[datetime | None]

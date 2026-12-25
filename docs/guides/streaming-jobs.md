@@ -5,7 +5,7 @@ A job is a query that always runs. It reads from Kafka, and writes its results i
 ## Make one
 
 1. Try the query in a [worksheet](live-sql.md) until the rows are right. Press **Save as job**.
-2. **Write the results to**: choose a table, or **New table for these results**. The platform takes the columns from your query and creates the topic.
+2. **Write the results to**: choose a table, or **New Kafka table for these results**. The platform takes the columns from your query and creates the topic.
 3. **Save job**. Flink checks it first. Nothing runs yet.
 4. **Deploy**.
 

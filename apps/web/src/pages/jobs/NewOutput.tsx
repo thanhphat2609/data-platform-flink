@@ -8,13 +8,13 @@ import { KeyPicker } from "../tables/KeyPicker";
 const NAME = /^[a-z][a-z0-9_]{0,62}$/;
 
 interface Props {
-  sql: string;
+  plan: () => Promise<Plan>; // the columns of the query
   onMade: (table: string) => void;
   onClose: () => void;
 }
 
 /** Make a table and its Kafka topic from the columns of a query. */
-export function NewOutput({ sql, onMade, onClose }: Props) {
+export function NewOutput({ plan: ask, onMade, onClose }: Props) {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [name, setName] = useState("");
   const [key, setKey] = useState<string[]>([]);
@@ -22,8 +22,9 @@ export function NewOutput({ sql, onMade, onClose }: Props) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api.planJob(sql).then(setPlan, setError);
-  }, [sql]);
+    ask().then(setPlan, setError);
+    // Once: the query does not change while the dialog is open.
+  }, []);
 
   const make = async () => {
     setBusy(true);
@@ -33,6 +34,8 @@ export function NewOutput({ sql, onMade, onClose }: Props) {
         name,
         description: "",
         topic: name,
+        connection_id: null,
+        database_table: null,
         columns: plan!.columns,
         time_column: null,
         late_seconds: 5,

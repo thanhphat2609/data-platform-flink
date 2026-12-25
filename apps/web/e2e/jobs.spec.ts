@@ -84,7 +84,7 @@ test("from a worksheet to a job that is changed, goes back by itself, and is sto
     await expect(badge(page)).toHaveText("Stopped", { timeout: 60_000 });
     await button(page, "Delete").click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete Orders per city" }).click();
-    await expect(page.getByRole("heading", { name: "Jobs" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Streaming jobs" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Orders per city" })).toBeHidden();
   });
 });

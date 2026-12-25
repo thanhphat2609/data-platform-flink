@@ -1,13 +1,11 @@
 import { useState } from "react";
-import { api } from "../../api";
 import { ErrorBanner, Loading } from "../../components/states";
 import { useLoad } from "../../components/ui";
 
 const PROBLEM = /^\S+ \S+ (WARN|ERROR)/;
 
 /** The newest lines from all workers that run the job. */
-export function JobLog({ id }: { id: string }) {
-  const [load] = useState(() => () => api.jobLog(id));
+export function JobLog({ load }: { load: () => Promise<{ lines: string[] }> }) {
   const { data, error, reload } = useLoad(load, 5000);
   const [onlyProblems, setOnlyProblems] = useState(false);
   const lines = data?.lines.filter((line) => !onlyProblems || PROBLEM.test(line)) ?? [];

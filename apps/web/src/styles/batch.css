@@ -1,0 +1,78 @@
+/* Batch jobs: the graph of the tasks, and what one task does. */
+.main > h2 {
+  margin: var(--space-lg) 0 var(--space-sm);
+}
+.main > h2 + p {
+  margin: 0 0 var(--space-sm);
+}
+.job-form > .toolbar,
+.job-form .graph {
+  margin: 0;
+}
+.graph {
+  position: relative;
+  margin: var(--space-md) 0;
+  padding: var(--space-md);
+  overflow: auto;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+.graph__area {
+  position: relative;
+}
+.graph path {
+  fill: none;
+  stroke: var(--color-muted-foreground);
+  stroke-width: 1.5;
+}
+.graph__task {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 0 12px;
+  color: inherit;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+}
+.graph__task > * {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.graph__task:hover {
+  background: var(--color-muted);
+}
+.graph__task[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+.graph__name {
+  font-weight: 600;
+}
+.task-sql {
+  max-height: 320px;
+  margin: 0 0 var(--space-lg);
+  padding: var(--space-md);
+  overflow: auto;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font:
+    12.5px/1.6 var(--font-mono),
+    monospace;
+}
+.task-note {
+  display: block;
+  color: var(--color-foreground);
+}
+.job-form__more {
+  margin-top: var(--space-md);
+}

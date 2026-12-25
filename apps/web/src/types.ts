@@ -13,7 +13,9 @@ export interface Column {
 export interface TableInput {
   name: string;
   description: string;
-  topic: string;
+  topic: string | null; // this, or the next two
+  connection_id: string | null;
+  database_table: string | null;
   columns: Column[];
   time_column: string | null;
   late_seconds: number;
@@ -128,4 +130,98 @@ export interface DeployInput {
 export interface Plan {
   columns: Column[];
   updates: boolean;
+}
+
+export interface ConnectionInput {
+  name: string;
+  kind: "mysql" | "sqlserver";
+  host: string;
+  port: number;
+  database: string;
+  username: string;
+  tls: "verify" | "trust";
+}
+export interface Connection extends ConnectionInput {
+  id: string;
+  created_by: string;
+}
+export interface DatabaseTable {
+  columns: Column[];
+  key_columns: string[];
+  skipped: string[];
+}
+
+export type RunStatus = "queued" | "waiting" | "running" | "succeeded" | "failed" | "skipped" | "cancelled";
+
+export interface Task {
+  name: string;
+  sql: string;
+  output: string;
+  depends_on: string[];
+  parallelism: number;
+}
+export interface BatchJobInput {
+  name: string;
+  description: string;
+  cron: string | null;
+  time_zone: string;
+  after_id: string | null;
+  retries: number;
+  retry_minutes: number;
+  max_minutes: number;
+  tasks: Task[];
+}
+export interface RunLine {
+  id: string;
+  version: number;
+  status: RunStatus;
+  started_by: string;
+  period_start: string;
+  period_end: string;
+  created_at: string;
+  started_at: string | null;
+  ended_at: string | null;
+}
+export interface BatchJobLine {
+  id: string;
+  name: string;
+  description: string;
+  cron: string | null;
+  time_zone: string;
+  after_id: string | null;
+  paused: boolean;
+  next_at: string | null;
+  created_by: string;
+}
+export interface BatchJobInList extends BatchJobLine {
+  last_run: RunLine | null;
+}
+export interface BatchVersion {
+  number: number;
+  tasks: Task[];
+  created_by: string;
+  created_at: string;
+}
+export interface BatchJob extends BatchJobLine {
+  retries: number;
+  retry_minutes: number;
+  max_minutes: number;
+  versions: BatchVersion[];
+  runs: RunLine[];
+}
+export interface TaskRun {
+  name: string;
+  status: RunStatus;
+  note: string;
+  attempt: number;
+  flink_job_id: string | null;
+  started_at: string | null;
+  ended_at: string | null;
+}
+export interface Run extends RunLine {
+  job_id: string;
+  job_name: string;
+  time_zone: string;
+  tasks: Task[];
+  task_runs: TaskRun[];
 }

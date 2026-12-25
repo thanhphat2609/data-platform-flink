@@ -11,11 +11,23 @@ export default async function setup(config: FullConfig) {
   const api = await request.newContext({ baseURL, extraHTTPHeaders: { "X-Requested-With": "tests" } });
   const signedIn = await api.post("/api/v1/auth/sign-in", { data: ADMIN });
   if (!signedIn.ok()) throw new Error(`Cannot sign in: ${signedIn.status()} ${await signedIn.text()}`);
-  await stopJobs(api);
-  for (const kind of ["worksheets", "jobs", "tables"])
+  await Promise.all([stopJobs(api), clearBatchJobs(api)]);
+  for (const kind of ["worksheets", "jobs", "tables", "connections"])
     for (const { id } of await (await api.get(`/api/v1/${kind}`)).json()) await api.delete(`/api/v1/${kind}/${id}`);
   await api.storageState({ path: storageState as string });
   await api.dispose();
+}
+
+/** A running job cannot be deleted, and neither can one that another job follows: so again until none is left. */
+async function clearBatchJobs(api: APIRequestContext) {
+  const jobs = async () => (await api.get("/api/v1/batch-jobs")).json();
+  for (let look = 0; look < 60 && (await jobs()).length; look += 1) {
+    for (const { id, last_run } of await jobs()) {
+      if (last_run) await api.post(`/api/v1/runs/${last_run.id}/cancel`);
+      await api.delete(`/api/v1/batch-jobs/${id}`);
+    }
+    await new Promise((wait) => setTimeout(wait, 500));
+  }
 }
 
 async function stopJobs(api: APIRequestContext) {

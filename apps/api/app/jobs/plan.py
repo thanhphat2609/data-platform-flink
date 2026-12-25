@@ -1,19 +1,19 @@
 """Ask Flink about the query of a job before it runs."""
 
 import re
-import time
 
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from ..flink.errors import FlinkError
 from ..flink.gateway import Gateway
-from ..tables.ddl import create_table
+from ..tables.ddl import Ddl
 from . import store
-from .statements import insert
+from .statements import BATCH, insert
 
 _CHANGES = re.compile(r"changelogMode=\[([A-Z,]*)\]")
 _MUST_REPLACE = "doesn't support consuming"
+_HAS_KEY = re.compile(r"INSERT-only table sources\. But the source for table '(?:\w+\.)*(\w+)'")
 
 
 class Plan(BaseModel):
@@ -21,10 +21,10 @@ class Plan(BaseModel):
     updates: bool  # rows change later, so the table for the results needs a key
 
 
-async def plan(gateway: Gateway, db: Session, sql: str, bootstrap: str) -> Plan:
-    async with gateway.session() as session:
+async def plan(gateway: Gateway, ddl: Ddl, db: Session, sql: str, batch: bool = False) -> Plan:
+    async with gateway.session(BATCH if batch else None) as session:
         for table in store.tables_of(db, sql, ""):
-            await session.run(create_table(table, bootstrap, "latest", time.time()))
+            await session.run(ddl.create(table, batch=batch))
         text = await session.run(f"EXPLAIN CHANGELOG_MODE\n{sql}")
         await session.run(f"CREATE TEMPORARY VIEW `the results` AS\n{sql}")
         described = await session.run("DESCRIBE `the results`")
@@ -33,19 +33,21 @@ async def plan(gateway: Gateway, db: Session, sql: str, bootstrap: str) -> Plan:
     return Plan(columns=columns, updates=found is not None and found[1] != "I")
 
 
-async def check(gateway: Gateway, db: Session, sql: str, output: str, bootstrap: str) -> None:
+async def check(gateway: Gateway, ddl: Ddl, db: Session, sql: str, output: str, batch: bool = False) -> None:
     """Raises FlinkError, with the place in the user's SQL."""
     tables = store.tables_of(db, sql, output)
     if output not in {table.name for table in tables}:
         raise FlinkError(f"There is no table {output}", from_statement=True)
     try:
-        async with gateway.session() as session:
+        async with gateway.session(BATCH if batch else None) as session:
             for table in tables:
-                await session.run(create_table(table, bootstrap, "latest", time.time()))
+                await session.run(ddl.create(table, batch=batch))
             await session.run(f"EXPLAIN {insert(sql, output)}")
     except FlinkError as error:
         if _MUST_REPLACE in error.message:
             error.message = f"The rows of this query change later. Choose a table with a key, or add a key to {output}"
+        if found := _HAS_KEY.search(error.message):
+            error.message = f"A batch job cannot read {found[1]}: it is a Kafka topic with a key. Read what fills it"
         error.line = error.line - 1 if error.line else None  # the first line is ours
         raise
 

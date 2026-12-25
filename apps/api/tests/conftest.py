@@ -27,6 +27,7 @@ def settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
     """What the server reads from its environment. Kafka and Flink do not answer at these addresses."""
     values = {
         "DATABASE_URL": DATABASE,
+        "SECRET_KEY": "for the tests only, long enough for a key",
         "KAFKA_BOOTSTRAP": "127.0.0.1:1",
         "LIVE_GATEWAY": "http://127.0.0.1:1",
         "LIVE_JOBMANAGER": "http://127.0.0.1:1",
@@ -81,3 +82,20 @@ def make_job(client: TestClient) -> dict:
     job = client.post("/api/v1/jobs", json={"name": "Totals", "sql": "SELECT city FROM orders", "output": "totals"})
     assert job.status_code == 201, job.text
     return job.json()
+
+
+CONNECTION = {
+    "name": "Shop",
+    "kind": "mysql",
+    "host": "db.example.com",
+    "port": 3306,
+    "database": "shop",
+    "username": "reader",
+}
+COLUMNS = [{"name": "id", "type": "BIGINT"}]
+
+
+def connect(client: TestClient, **change: str) -> dict:
+    made = client.post("/api/v1/connections", json={**CONNECTION, "password": "s3cret", **change})
+    assert made.status_code == 201, made.text
+    return made.json()

@@ -29,7 +29,7 @@ export function JobPage() {
     <>
       <Link className="back" to="/jobs">
         <ArrowLeft size={14} aria-hidden="true" />
-        Jobs
+        Streaming jobs
       </Link>
       <PageHeader title={job.name}>
         <Link className="btn btn--secondary" to={`/jobs/${id}/edit`}>
@@ -89,7 +89,7 @@ export function JobPage() {
       <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === "Versions" && <Versions job={job} active={active} onDeploy={setDeploying} />}
         {tab === "Deployments" && <Deployments deployments={job.deployments} />}
-        {tab === "Log" && <JobLog key={deployment?.id} id={id} />}
+        {tab === "Log" && <JobLog key={deployment?.id} load={() => api.jobLog(id)} />}
       </div>
       {deploying !== null && (
         <DeployDialog
