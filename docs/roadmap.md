@@ -1,0 +1,60 @@
+# Roadmap
+
+A self-service platform for Apache Flink: explore with live SQL, then turn a working query into a streaming or batch
+job. It runs on Docker, on one master machine and as many workers as needed.
+
+**Now:** milestone 0 is built. Next is milestone 1, live SQL.
+
+## Principles
+
+1. **SQL first.** Most users only need SQL. PyFlink comes later, for what SQL cannot say well.
+2. **Worksheets to explore, jobs to run.** No notebooks: a streaming query never ends, so cells do not fit.
+3. **Streaming and batch are different job types.** A streaming job starts, stops and upgrades. A batch job has a
+   schedule.
+4. **Docker only.** To scale, start the same worker file on one more machine.
+5. **Features first, real VMs last.** Until then one machine plays the master and the workers, with the same files.
+6. **Every milestone is one pull request** with tests, docs, the diagram, and screenshots when the UI changes.
+
+## Milestones
+
+| # | Milestone | Done when |
+|---|---|---|
+| **0** (built) | **Foundation.** Repo rules, CI, docs, the Flink image, a local master and two workers | One command starts everything with sample Kafka data |
+| 1 | **Live SQL.** Worksheet, saved tables, errors while typing | You query Kafka in the browser, with row and time limits |
+| 2 | **Streaming SQL jobs.** Save as job, deploy, savepoints, logs | A job survives losing a worker, and a bad upgrade rolls back |
+| 3 | **Batch SQL jobs.** Schedules, a graph of tasks, retries | A daily job runs after the job it depends on |
+| 4 | **Users and operations.** Roles, approvals, audit log, alerts, metrics | Each person can do only what their role allows |
+| 5 | **PyFlink.** Python functions in SQL, then full jobs, on a cluster of their own | A `.py` job deploys and upgrades like a SQL job |
+| 6 | **Iceberg catalog and ingestion.** One central catalog; Kafka and database changes into tables | A new table is set up in minutes; a breaking schema change pauses safely |
+| 7 | **Iceberg maintenance.** Compaction, snapshot expiry, orphan files | Files are merged only when needed, without stopping ingestion |
+| 8 | **Safer releases.** Shadow testing, scaling advice | A new version is tested beside the old one |
+| 9 | **Real VMs on Azure.** One master and two workers | Everything works there, and a third worker joins easily |
+
+## Checklists
+
+### 0. Foundation
+
+- [x] Rules in `CLAUDE.md`, checked by `scripts/check_structure.py`
+- [x] Flink image with the Kafka connector, pinned by checksum
+- [x] Master and worker as separate Compose files; every address is a setting
+- [x] Sample `orders` topic, filled all the time
+- [x] Tests: query Kafka, lose a worker, restart the JobManager, add a third worker
+- [x] Docs, decisions and research
+
+### 1. Live SQL
+
+- [ ] API and web app, sign-in
+- [ ] Worksheet with tabs; `SELECT` only; row and time limits; stop
+- [ ] Tables saved in Postgres and loaded into every session
+- [ ] Errors shown while typing
+
+The other checklists are written when their milestone starts.
+
+## Not tested yet
+
+- Real VMs, the firewall between them, and Azure Blob (milestone 9).
+- Losing the whole master machine, or the shared storage. The JobManager alone is tested.
+
+## Maybe later
+
+Notebooks for exploring only, machine-learning autoscaling, more than one master, Java and Scala jobs.

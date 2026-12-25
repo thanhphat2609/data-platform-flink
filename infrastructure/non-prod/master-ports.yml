@@ -1,0 +1,8 @@
+# Opens the master's ports on this computer only.
+services:
+  node:
+    ports:
+      - "127.0.0.1:8081:8081" # Flink UI, live
+      - "127.0.0.1:8082:8082" # Flink UI, jobs
+      - "127.0.0.1:8083:8083" # SQL Gateway, live
+      - "127.0.0.1:8084:8084" # SQL Gateway, jobs

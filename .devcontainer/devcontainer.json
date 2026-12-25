@@ -1,0 +1,15 @@
+{
+  "name": "data-platform-flink (non-prod)",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.13-bookworm",
+  "hostRequirements": { "cpus": 4, "memory": "16gb" },
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "postCreateCommand": "pip install --user uv",
+  "forwardPorts": [8081, 8082],
+  "portsAttributes": {
+    "8081": { "label": "Flink UI, live" },
+    "8082": { "label": "Flink UI, jobs" }
+  }
+}
