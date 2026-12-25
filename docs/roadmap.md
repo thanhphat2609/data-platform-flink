@@ -3,7 +3,7 @@
 A self-service platform for Apache Flink: explore with live SQL, then turn a working query into a streaming or batch
 job. It runs on Docker, on one master machine and as many workers as needed.
 
-**Now:** milestone 0 is built. Next is milestone 1, live SQL.
+**Now:** milestones 0 and 1 are built. Next is milestone 2, streaming SQL jobs.
 
 ## Principles
 
@@ -20,9 +20,9 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 | # | Milestone | Done when |
 |---|---|---|
 | **0** (built) | **Foundation.** Repo rules, CI, docs, the Flink image, a local master and two workers | One command starts everything with sample Kafka data |
-| 1 | **Live SQL.** Worksheet, saved tables, errors while typing | You query Kafka in the browser, with row and time limits |
+| **1** (built) | **Live SQL.** Worksheet, saved tables, errors while typing | You query Kafka in the browser, with row and time limits |
 | 2 | **Streaming SQL jobs.** Save as job, deploy, savepoints, logs | A job survives losing a worker, and a bad upgrade rolls back |
-| 3 | **Batch SQL jobs.** Schedules, a graph of tasks, retries | A daily job runs after the job it depends on |
+| 3 | **Batch SQL jobs.** Schedules, a graph of tasks, retries; read MySQL and SQL Server directly | A daily job runs after the job it depends on |
 | 4 | **Users and operations.** Roles, approvals, audit log, alerts, metrics | Each person can do only what their role allows |
 | 5 | **PyFlink.** Python functions in SQL, then full jobs, on a cluster of their own | A `.py` job deploys and upgrades like a SQL job |
 | 6 | **Iceberg catalog and ingestion.** One central catalog; Kafka and database changes into tables | A new table is set up in minutes; a breaking schema change pauses safely |
@@ -43,10 +43,12 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 
 ### 1. Live SQL
 
-- [ ] API and web app, sign-in
-- [ ] Worksheet with tabs; `SELECT` only; row and time limits; stop
-- [ ] Tables saved in Postgres and loaded into every session
-- [ ] Errors shown while typing
+- [x] API and web app, sign-in
+- [x] Worksheet with tabs; `SELECT` only; row and time limits; stop
+- [x] Tables saved in Postgres, with columns filled in from the topic, and loaded into every session
+- [x] Errors shown while typing; names of tables and columns while typing
+- [x] Query history, CSV, light and dark, phone width
+- [x] Tests in a browser against the real cluster, in CI
 
 The other checklists are written when their milestone starts.
 

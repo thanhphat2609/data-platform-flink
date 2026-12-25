@@ -1,0 +1,47 @@
+/* Dialogs. Colors come only from tokens.css. */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 12vh var(--space-md) var(--space-md);
+  background: color-mix(in srgb, var(--color-background) 60%, transparent);
+  backdrop-filter: blur(2px);
+}
+.dialog {
+  width: min(640px, 100%);
+  max-height: 72vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-card);
+  color: var(--color-card-foreground);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: 0 16px 48px color-mix(in srgb, var(--color-foreground) 18%, transparent);
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dialog {
+    animation: dialog-in 0.12s ease-out;
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-lg);
+}
+.dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+}

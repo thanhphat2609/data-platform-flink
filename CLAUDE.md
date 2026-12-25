@@ -7,6 +7,8 @@ A self-service platform for Apache Flink on Docker: live SQL, streaming and batc
 - **Small files** (CI: `scripts/check_structure.py`): lines at most 120 characters, code files at most 300 lines, tests at most 400. Split by what the parts do. Run `make lint`.
 - **Docker only**, no Kubernetes. A worker needs only its own name and the master's address. No address, size or password is written in `infrastructure/master` or `infrastructure/worker`: they are settings.
 - **State never lives on a worker's disk.** Checkpoints and savepoints go to shared storage, so any worker can take over a job.
+- The browser talks to the API only, and the API writes every `CREATE TABLE` itself. A live query is one `SELECT`, checked by `apps/api/app/flink/statements.py`.
+- The look follows `docs/design/design-system.md`. No dead code: an unused class, token or import fails `make lint`.
 - Live queries and jobs run on different clusters. A user's query must not be able to slow down or stop a job.
 - The live cluster has no checkpoint interval: with one, rows reach the user only after each checkpoint.
 - Every machine runs the same Flink image. Downloads in it are pinned by version and checksum.

@@ -18,12 +18,13 @@ Every file has a small container called `node`. It does nothing but own the netw
 | 2181 | master | ZooKeeper |
 | 6123, 6124 | master | JobManager live: messages, files |
 | 6223, 6224 | master | JobManager jobs: messages, files |
+| 8080 | master | The web app and the API |
 | 8081, 8082 | master | Flink's pages: live, jobs |
 | 8083, 8084 | master | SQL Gateway: live, jobs |
 | 6131, 6132 | worker | TaskManager live: messages, data |
 | 6231, 6232 | worker | TaskManager jobs: messages, data |
 
-Flink has no sign-in of its own. **Whoever reaches these ports can run code on the cluster.** Locally, only the 808x ports are open, and only on `127.0.0.1`. On real machines a firewall must keep all of them inside the private network (milestone 9).
+Flink has no sign-in of its own. **Whoever reaches these ports can run code on the cluster.** Locally, only the ports from 8080 to 8084 are open, and only on `127.0.0.1`. On real machines a firewall must keep all of them inside the private network (milestone 9).
 
 ## Settings
 
@@ -40,6 +41,10 @@ The Compose files hold no address, size or password. They read these settings (l
 | `CHECKPOINT_INTERVAL` | How often a job saves its state |
 | `JOBMANAGER_MEMORY`, `TASKMANAGER_MEMORY`, `TASKMANAGER_CPUS` | Limits of each process |
 | `SLOTS_LIVE`, `SLOTS_JOBS` | How many tasks run at once on each worker |
+| `KAFKA_BOOTSTRAP` | Where the API finds Kafka |
+| `DATABASE_PASSWORD` | Password of the platform's own Postgres |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The first person who can sign in. Used only while there are no users |
+| `COOKIE_SECURE` | `true` with https. `false` only for http on one computer |
 
 ## Versions
 
@@ -48,6 +53,7 @@ The Compose files hold no address, size or password. They read these settings (l
 | Flink | 2.2.2, Java 17 | The Kafka connector and Iceberg both support it |
 | Kafka connector | 5.1.0-2.2 | Made for Flink 2.2; checked by checksum in the build |
 | ZooKeeper | 3.9.7 | |
+| PostgreSQL | 16 | Holds users, tables and worksheets |
 | Kafka | 4.1.1 | Local only |
 | RustFS | 1.1.0 | Local only; stands in for Azure Blob |
 

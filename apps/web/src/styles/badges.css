@@ -1,0 +1,26 @@
+/* Status badges, project switcher, repository access, GitHub.
+   Colors, fonts and spacing come only from tokens.css. */
+/* Status badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.badge--success {
+  color: var(--status-success);
+}
+.badge--failed {
+  color: var(--status-failed);
+}
+.badge--running {
+  color: var(--status-running);
+}
+.badge--queued {
+  color: var(--status-queued);
+}
+.badge--cancelled {
+  color: var(--status-cancelled);
+}

@@ -1,0 +1,25 @@
+"""Settings, read from environment variables that start with DPF_."""
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="DPF_", extra="ignore")
+
+    database_url: str
+    kafka_bootstrap: str
+
+    # The live cluster: its SQL Gateway, and its JobManager.
+    live_gateway: str
+    live_jobmanager: str
+
+    # The first admin, created when there are no users yet.
+    admin_email: str = ""
+    admin_password: str = ""
+    session_hours: int = 24 * 7
+    cookie_secure: bool = True  # False only for http on localhost
+
+    # Limits of a live query. They protect the cluster from queries that nobody watches.
+    query_max_rows: int = 1000
+    query_max_seconds: int = 300
+    queries_per_user: int = 2

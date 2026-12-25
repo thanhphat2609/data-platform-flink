@@ -10,22 +10,23 @@ The first time takes a few minutes, for the downloads. It starts a master, two w
 
 | Page | |
 |---|---|
+| **http://localhost:8080** | **The platform.** Sign in with `admin@example.com` and `local-only-password` |
 | http://localhost:8081 | Flink, **live** cluster |
 | http://localhost:8082 | Flink, **jobs** cluster |
 
 ## Ask something
 
-```bash
-make sql
-```
-
-The table `orders` is ready:
+1. Open http://localhost:8080 and sign in.
+2. **Tables → Add a table.** Choose the topic `orders`. The columns are filled in. Save.
+3. **Worksheets → New worksheet.** Write this and press **Run**:
 
 ```sql
-SELECT city, COUNT(*) AS orders, SUM(amount) AS amount FROM orders GROUP BY city;
+SELECT city, COUNT(*) AS orders, SUM(amount) AS amount FROM orders GROUP BY city
 ```
 
-The numbers change while orders come in. Press `Q` to stop the query, and type `quit;` to leave.
+The numbers change while orders come in. More: [live SQL](../guides/live-sql.md).
+
+Prefer a terminal? `make sql` opens Flink's own SQL prompt, with the table `orders` ready. There `Q` stops a query and `quit;` leaves.
 
 ## Add a worker
 
@@ -45,6 +46,8 @@ make test
 
 You need [uv](https://docs.astral.sh/uv/) for this.
 
+The other tests: `make test-api` for the API, and `make test-web` for the web app in a browser. **`make test-web` deletes the tables and worksheets of the local platform first.**
+
 ## Stop
 
 ```bash
@@ -57,6 +60,6 @@ This deletes the local data too.
 
 | You see | Do |
 |---|---|
-| `port is already allocated` | Another program uses a port from 8081 to 8084. Stop it |
+| `port is already allocated` | Another program uses a port from 8080 to 8084. Stop it |
 | A container restarts again and again | `make status`, then `docker logs <name>`. Often there is not enough memory |
-| A query shows no rows | Look on http://localhost:8081: is a slot free? Every open query uses one |
+| A query shows no rows | The worksheet shows how many slots are free. Every running query uses one. Stop one, or add a worker |

@@ -2,9 +2,12 @@
 
 A self-service data platform for Apache Flink: explore Kafka with live SQL, then turn a working query into a streaming or batch job. It runs on Docker, on one master machine and as many workers as you need.
 
-> **Status: milestone 0 of 9, the foundation.** You can start a cluster on your computer, query Kafka with SQL, add workers, and lose one without losing a job. There is **no web app yet**: that starts with milestone 1. **Not tested:** real VMs and Azure. See the [roadmap](docs/roadmap.md).
+> **Status: milestone 1 of 9, live SQL.** You can explore Kafka topics with SQL in the browser, add workers, and lose one without losing a job. Jobs that you save and deploy come with milestone 2. **Not tested:** real VMs and Azure. See the [roadmap](docs/roadmap.md).
 
-![Flink's own page for the jobs cluster: three workers, one streaming job](docs/images/flink-jobs.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/worksheet-dark.png">
+  <img alt="A worksheet: tables at the left, SQL at the right, and below it four rows that change while orders come in" src="docs/images/worksheet-light.png">
+</picture>
 
 ## Try it
 
@@ -14,25 +17,24 @@ You need Docker and about 8 GB of free memory.
 make up
 ```
 
-```bash
-make sql
-```
-
-The table `orders` is ready, with new orders every second:
+Open http://localhost:8080 and sign in with `admin@example.com` and `local-only-password`. Under **Tables**, add a table from the topic `orders`, which gets new orders every second. Then ask in a worksheet:
 
 ```sql
-SELECT city, COUNT(*) AS orders, SUM(amount) AS amount FROM orders GROUP BY city;
+SELECT city, COUNT(*) AS orders, SUM(amount) AS amount FROM orders GROUP BY city
 ```
 
-More: [run it on your computer](docs/getting-started/local.md).
+More: [run it on your computer](docs/getting-started/local.md), [live SQL](docs/guides/live-sql.md).
 
 ## How it fits together
 
 ```mermaid
 flowchart LR
-  user([You]) --> gl & gj
+  user([You]) --> web
   subgraph master[Master machine]
-    gl[SQL Gateway<br/>live] --> jl[JobManager<br/>live]
+    web[Web app] --> api[API]
+    api --- db[(Postgres<br/>users, tables, worksheets)]
+    api --> gl[SQL Gateway<br/>live]
+    gl --> jl[JobManager<br/>live]
     gj[SQL Gateway<br/>jobs] --> jj[JobManager<br/>jobs]
     zk[(ZooKeeper<br/>who leads, which jobs run)]
     jl --- zk
@@ -58,16 +60,18 @@ More in the [architecture overview](docs/architecture/overview.md).
 
 | Folder | What it is |
 |---|---|
+| [`apps/web`](apps/web) | the web app: React and TypeScript |
+| [`apps/api`](apps/api) | the API: Python, FastAPI, Postgres |
 | [`infrastructure`](infrastructure/README.md) | Flink image, master, worker, and the local cluster |
-| [`tests`](tests/cluster) | tests against a running cluster |
+| [`tests`](tests/cluster) | tests that break the running cluster |
 | [`docs`](docs/index.md) | all documentation |
-| [`scripts`](scripts) | the structure check that CI runs |
+| [`scripts`](scripts) | checks that CI runs |
 
 Every file is listed in the [codemap](docs/architecture/codemap.md). Reasons are in the [decisions](docs/adr/README.md) and the [research](docs/research/README.md).
 
 ## Security in short
 
-Flink has no sign-in: whoever reaches its ports can run code. Locally they are open on `127.0.0.1` only. Do not run this on a server that others can reach.
+The web app has a sign-in, and only a single `SELECT` can run in it. Flink itself has no sign-in: whoever reaches its ports can run code. Locally every port is open on `127.0.0.1` only. Do not run this on a server that others can reach.
 
 ---
 

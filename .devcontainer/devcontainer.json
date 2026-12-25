@@ -7,8 +7,9 @@
     "ghcr.io/devcontainers/features/github-cli:1": {}
   },
   "postCreateCommand": "pip install --user uv",
-  "forwardPorts": [8081, 8082],
+  "forwardPorts": [8080, 8081, 8082],
   "portsAttributes": {
+    "8080": { "label": "Data Platform Flink" },
     "8081": { "label": "Flink UI, live" },
     "8082": { "label": "Flink UI, jobs" }
   }

@@ -9,7 +9,7 @@ readonly NETWORK=flink-platform
 usage() {
   cat <<'TEXT'
 Usage: cluster.sh <command>
-  up                 build the image, start sample services, the master and workers 1 and 2
+  up                 build the images, start sample services, the master and workers 1 and 2
   down               stop everything and delete the local data
   status             list the containers
   worker-up <n>      start worker n (this is how the platform scales)
@@ -48,12 +48,14 @@ together() {
 }
 
 up() {
-  docker build -t data-platform-flink:dev flink
+  together "docker build -q -t data-platform-flink:dev flink" \
+    "docker build -q -t data-platform-flink-api:dev ../apps/api" \
+    "docker build -q -t data-platform-flink-web:dev ../apps/web"
   docker network inspect "$NETWORK" >/dev/null 2>&1 || docker network create "$NETWORK" >/dev/null
   together "services up -d --wait storage" "master up -d --wait zookeeper"
   services run --rm storage-bucket
   together "services up -d --wait kafka sample-orders" "master up -d --wait" "worker 1 up -d" "worker 2 up -d"
-  echo "Flink UI: http://localhost:8081 (live), http://localhost:8082 (jobs)"
+  echo "Open http://localhost:8080 and sign in with admin@example.com and local-only-password"
 }
 
 down() {

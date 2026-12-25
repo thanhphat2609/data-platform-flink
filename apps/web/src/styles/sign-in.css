@@ -1,0 +1,46 @@
+/* The sign-in page. Colors, fonts and spacing come only from tokens.css. */
+.signin {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: var(--space-lg);
+  background: var(--color-background);
+}
+.signin__card {
+  width: min(420px, 100%);
+  padding: var(--space-xl);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+.signin__card .brand {
+  margin-bottom: var(--space-lg);
+}
+.signin__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+.signin__form h1 {
+  margin: 0;
+  font-size: 20px;
+}
+.signin__form .btn {
+  justify-content: center;
+}
+.who {
+  margin-top: auto;
+  padding: var(--space-md) var(--space-sm) 0;
+  border-top: 1px solid var(--color-border);
+}
+@media (max-width: 760px) {
+  .who {
+    margin-top: 0;
+    padding: 0 var(--space-sm);
+    border-top: 0;
+  }
+}
+.cell-actions .btn {
+  white-space: nowrap;
+  vertical-align: middle;
+}

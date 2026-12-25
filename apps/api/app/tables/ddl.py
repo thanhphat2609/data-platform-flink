@@ -1,0 +1,61 @@
+"""From a saved table to Flink's CREATE TABLE. Options are written here only: a user never types them."""
+
+import re
+from typing import Literal
+
+from ..db.models import StreamTable
+
+NAME = re.compile(r"[a-z][a-z0-9_]{0,62}")
+FIELD = re.compile(r"[A-Za-z_][A-Za-z0-9_\-]{0,127}")
+TOPIC = re.compile(r"[A-Za-z0-9._\-]{1,249}")
+_TYPE = re.compile(r"[A-Za-z][\w<>(),` ]{0,2000}")
+
+ReadFrom = Literal["earliest", "latest", "15m", "1h", "24h"]
+_BACK = {"15m": 15 * 60, "1h": 3600, "24h": 24 * 3600}
+
+
+def check_type(text: str) -> str:
+    """Only characters that types are made of, and no bracket that closes the column list early."""
+    if not _TYPE.fullmatch(text):
+        raise ValueError(f"Not a type: {text}")
+    depth = 0
+    for character in text:
+        depth += (character in "(<") - (character in ")>")
+        if depth < 0:
+            raise ValueError(f"Brackets do not match in the type {text}")
+    if depth or text.count("`") % 2:
+        raise ValueError(f"Brackets or quotes do not match in the type {text}")
+    return text
+
+
+def create_table(table: StreamTable, bootstrap: str, read_from: ReadFrom, now: float) -> str:
+    lines = [f"`{column['name']}` {column['type']}" for column in table.columns]
+    if table.time_column:
+        lines.append(f"WATERMARK FOR `{table.time_column}` AS `{table.time_column}` - {_interval(table.late_seconds)}")
+    options = {
+        "connector": "kafka",
+        "topic": table.topic,
+        "properties.bootstrap.servers": bootstrap,
+        "format": "json",
+        "json.timestamp-format.standard": "ISO-8601",
+        "json.ignore-parse-errors": "true",  # one bad message must not stop a query
+        **_start(read_from, now),
+    }
+    written = ",\n  ".join(f"'{key}' = '{value}'" for key, value in options.items())
+    body = ",\n  ".join(lines)
+    return f"CREATE TEMPORARY TABLE `{table.name}` (\n  {body}\n) WITH (\n  {written}\n)"
+
+
+def _interval(seconds: int) -> str:
+    """Written with days, because Flink takes no more than three digits of seconds."""
+    minutes, second = divmod(seconds, 60)
+    hours, minute = divmod(minutes, 60)
+    day, hour = divmod(hours, 24)
+    return f"INTERVAL '{day} {hour:02}:{minute:02}:{second:02}' DAY TO SECOND"
+
+
+def _start(read_from: ReadFrom, now: float) -> dict[str, str]:
+    if read_from in _BACK:
+        since = int((now - _BACK[read_from]) * 1000)
+        return {"scan.startup.mode": "timestamp", "scan.startup.timestamp-millis": str(since)}
+    return {"scan.startup.mode": f"{read_from}-offset"}

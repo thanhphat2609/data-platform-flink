@@ -17,6 +17,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
       - run: make lint
       - name: Compose files
         run: |
@@ -27,15 +29,30 @@ jobs:
           done
       - run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
 
+  api:
+    # The API with a real Postgres and a stand-in for Flink.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: make test-api
+
   cluster:
-    # The real thing: a master, two workers and Kafka. Then lose a worker, restart a JobManager, add a worker.
+    # The real thing: the web app in a browser, a master, two workers and Kafka. Then lose a worker, restart a
+    # JobManager, add a worker.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
       - run: make up
+      - run: make test-web
       - run: make test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: browser-tests, path: apps/web/test-results, if-no-files-found: ignore }
       - name: Logs
         if: failure()
         run: |

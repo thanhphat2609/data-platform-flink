@@ -120,7 +120,54 @@ services:
       <<: *healthcheck
       test: ["CMD", "curl", "-fsS", "http://localhost:8084/v1/info"]
 
+  # ---- The platform: web app, API and its database ----
+
+  database:
+    image: postgres:16-alpine
+    network_mode: service:node
+    restart: unless-stopped
+    depends_on: [node]
+    command: ["postgres", "-c", "listen_addresses=127.0.0.1"]
+    environment:
+      POSTGRES_DB: platform
+      POSTGRES_USER: platform
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "platform"]
+
+  api:
+    image: ${API_IMAGE}
+    network_mode: service:node
+    restart: unless-stopped
+    depends_on:
+      database: { condition: service_healthy }
+    environment:
+      DPF_DATABASE_URL: postgresql+psycopg://platform:${DATABASE_PASSWORD}@127.0.0.1:5432/platform
+      DPF_KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP}
+      DPF_LIVE_GATEWAY: http://127.0.0.1:8083
+      DPF_LIVE_JOBMANAGER: http://127.0.0.1:8081
+      DPF_ADMIN_EMAIL: ${ADMIN_EMAIL}
+      DPF_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      DPF_COOKIE_SECURE: ${COOKIE_SECURE}
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://127.0.0.1:8000/api/v1/health').raise_for_status()"]
+
+  web:
+    image: ${WEB_IMAGE}
+    network_mode: service:node
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/health"]
+
 volumes:
+  database:
   zookeeper-data:
   zookeeper-log:
 

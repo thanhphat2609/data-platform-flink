@@ -1,4 +1,4 @@
-# Tools for the repository itself. The API gets its own pyproject.toml in apps/api (milestone 1).
+# Tools for the repository itself. The API has its own pyproject.toml in apps/api.
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]
@@ -6,6 +6,7 @@ pythonpath = ["tests"]
 [tool.ruff]
 line-length = 120
 target-version = "py313"
+src = ["apps/api", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
