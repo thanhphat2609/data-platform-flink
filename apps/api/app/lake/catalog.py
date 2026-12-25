@@ -66,27 +66,6 @@ class Catalog:
         """All that Iceberg knows about a table: its schemas, its versions, and the numbers of each version."""
         return (await self._call("GET", f"{_TABLES}/{name}"))["metadata"]
 
-    async def change(self, name: str, columns: list[Column]) -> None:
-        """Add the columns that the table does not have yet, and give the others the types in `columns`."""
-        found = await self.metadata(name)
-        now = found["current-schema-id"]
-        schema = next(one for one in found["schemas"] if one["schema-id"] == now)
-        there = {field["name"]: field for field in schema["fields"]}
-        ids = count(found["last-column-id"] + 1)
-        for column in columns:
-            kind = lake_type(column["type"])
-            if column["name"] not in there:
-                field = {"id": next(ids), "name": column["name"], "type": kind.iceberg(ids), "required": False}
-                schema["fields"].append(field)
-            elif not kind.inside:  # what is inside a type never changes
-                there[column["name"]]["type"] = kind.iceberg(ids)
-        schema["schema-id"] = max(one["schema-id"] for one in found["schemas"]) + 1
-        change = {
-            "requirements": [{"type": "assert-current-schema-id", "current-schema-id": now}],
-            "updates": [{"action": "add-schema", "schema": schema}, {"action": "set-current-schema", "schema-id": -1}],
-        }
-        await self._call("POST", f"{_TABLES}/{name}", change)
-
     async def drop(self, name: str) -> None:
         """With its files. Does nothing when there is no such table."""
         await self._call("DELETE", f"{_TABLES}/{name}?purgeRequested=true", but=404)

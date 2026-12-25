@@ -5,7 +5,7 @@ from itertools import count
 import pytest
 from fastapi.testclient import TestClient
 
-from app.lake.types import after_change, lake_type
+from app.lake.types import lake_type
 
 from .conftest import ORDERS
 from .fake_catalog import FakeCatalog
@@ -63,23 +63,6 @@ def test_every_field_inside_a_type_has_a_number() -> None:
         },
         "value-required": False,
     }
-
-
-@pytest.mark.parametrize(
-    ("stored", "source", "after"),
-    [
-        ("INT", "SMALLINT", "INT"),
-        ("INT", "BIGINT", "BIGINT"),
-        ("BIGINT", "INT", "BIGINT"),
-        ("DECIMAL(10, 2)", "DECIMAL(12, 2)", "DECIMAL(12, 2)"),
-        ("DECIMAL(12, 2)", "DECIMAL(10, 2)", "DECIMAL(12, 2)"),
-        ("DECIMAL(10, 2)", "DECIMAL(10, 3)", None),
-        ("INT", "STRING", None),
-        ("STRING", "INT", None),
-    ],
-)
-def test_a_source_with_another_type(stored: str, source: str, after: str | None) -> None:
-    assert after_change(stored, source) == after
 
 
 def test_make_and_drop_a_table(client: TestClient, catalog: FakeCatalog) -> None:

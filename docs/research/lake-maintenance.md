@@ -18,7 +18,7 @@ make reading slow. Files of old versions are never deleted by themselves.
 
 The copy went on writing during all of it. All storage was a local stand-in for S3.
 
-How it works now: [its files are looked after](../guides/ingestion.md#its-files-are-looked-after).
+How it works now: [its files are looked after](../guides/lake.md#its-files-are-looked-after).
 
 ## How the job is started
 

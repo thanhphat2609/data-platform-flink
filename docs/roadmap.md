@@ -25,8 +25,8 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 | **3** (built) | **Batch SQL jobs.** Schedules, a graph of tasks, retries; read MySQL and SQL Server directly | A daily job runs after the job it depends on |
 | **4** (built) | **Users and operations.** Roles, approvals, audit log, alerts, metrics | Each person can do only what their role allows |
 | **5** (built) | **PyFlink.** Python functions in SQL, then full jobs, on a cluster of their own | A `.py` job deploys and upgrades like a SQL job |
-| **6** (built) | **Iceberg catalog and ingestion.** One central catalog; Kafka and database changes into tables | A new table is set up in minutes; a breaking schema change pauses safely |
-| **7** (built) | **Iceberg maintenance.** Compaction, snapshot expiry, orphan files | Files are merged only when needed, without stopping ingestion |
+| **6** (built) | **Iceberg catalog.** One central catalog; Kafka topics and databases into tables of the lake | A new table is set up in minutes |
+| **7** (built) | **Iceberg maintenance.** Compaction, snapshot expiry, orphan files | Files are merged only when needed, without stopping jobs |
 | **8** (built) | **Safer releases.** Shadow testing, scaling advice | A new version is tested beside the old one |
 | 9 | **Real VMs on Azure.** One master and two workers | Everything works there, and a third worker joins easily |
 
@@ -89,13 +89,13 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 - [x] A cluster of its own for them, and a runner that checks and starts them
 - [x] One image with pinned libraries
 
-### 6. Iceberg catalog and ingestion
+### 6. Iceberg catalog
 
 - [x] One central catalog, with its data in the platform's Postgres and its backup
 - [x] Tables of the lake in worksheets, streaming jobs and batch jobs, as source and as target
 - [x] Streaming jobs that follow every change of a database
-- [x] A short form that copies a topic or a table into the lake; no SQL to write
-- [x] A source that changes: the copy is paused before it is wrong, its team is told, and it goes on where it was
+- [x] Copies by schedule that replace the whole table (added after milestone 8)
+- A form for copies was built, and removed again: [decision 0008](adr/0008-no-ingestion-feature.md)
 - [ ] The same on Azure Data Lake Storage (milestone 9)
 
 ### 7. Iceberg maintenance
@@ -130,7 +130,8 @@ The checklist of milestone 9 is written when it starts.
 - The saved state of a job that writes into the lake or a database is tried only by a deploy, not by a test.
 - Batch jobs cannot be tested beside the version in use.
 - A streaming job that reads the lake cannot go on after a stop of more than 48 hours.
-- Rows of the minute before a copy is paused can have empty values. New columns are not filled for old rows.
+- Nobody is told when a column of a source changes. A table of the lake cannot get a new column.
+- A streaming job does not see it when a table that it reads is replaced as a whole.
 - Everything in the lake is open to everybody who signs in. There are no rights for each table.
 
 ## Not tested yet

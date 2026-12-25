@@ -72,9 +72,9 @@ The API looks every few seconds at the runs that are not over. It starts each ta
 
 A table of the lake is made of files in shared storage. The catalog says which files belong to its newest version. A job writes new files all the time, and tells the catalog about them when it has saved its state: then all of them count at once. So a reader never sees half of a write, and after a crash no row counts twice.
 
-The API also [looks after these files](../guides/ingestion.md#its-files-are-looked-after). It decides from the numbers in the catalog, and the runner starts a short job on the Python cluster. A slot is taken only while there is work.
+The API also [looks after these files](../guides/lake.md#its-files-are-looked-after). It decides from the numbers in the catalog, and the runner starts a short job on the Python cluster. A slot is taken only while there is work.
 
-An [ingestion](../guides/ingestion.md) is a streaming job that the platform writes itself. The API remembers what the source looked like, compares it every minute, and pauses the job when a column is gone or has another type.
+A batch task can also replace a whole table. That is one new version of the table, so a reader sees all old rows or all new ones. Only one job may fill such a table; the API refuses a second one.
 
 ## How Python runs
 
@@ -110,7 +110,7 @@ The API knows three roles (viewer, editor, admin), and each table and job belong
 | Every | Work |
 |---|---|
 | 5 seconds | Compares its list of jobs with the cluster; starts and watches batch runs; sends new alerts; cleans up after tests that were cut off |
-| minute | Takes the numbers of each running job, for the charts; compares the sources of ingestions with their copies |
+| minute | Takes the numbers of each running job, for the charts |
 | 5 minutes | Measures the files of the lake, and asks for work on them where it pays off |
 | hour | Deletes saved state that nobody goes back to |
 

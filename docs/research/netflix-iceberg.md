@@ -25,7 +25,7 @@
 |---|---|
 | Errors while typing | 1 |
 | One central catalog ([decision 0005](../adr/0005-central-iceberg-catalog.md), proposed) | 6 |
-| A breaking change pauses ingestion and tells the owner | 6 |
+| A breaking change pauses ingestion and tells the owner | 6, then removed: [decision 0008](../adr/0008-no-ingestion-feature.md) |
 | Merge files only when a table needs it | 7 |
 | Finding old files and deleting them are two steps, with a record | 7 |
 

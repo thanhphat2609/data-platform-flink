@@ -104,4 +104,6 @@ async def _add_tables(session: GatewaySession, wanted: Script) -> None:
 def _insert(wanted: Script) -> str:
     """The SQL stays on lines of its own, so that Flink's line numbers are the user's, plus one."""
     columns = f" ({', '.join(f'`{name}`' for name in wanted.output_columns)})" if wanted.output_columns else ""
+    if wanted.replace:  # Iceberg replaces rows by their key, or all of them. The option turns the first off
+        return f"INSERT OVERWRITE `{wanted.output}` /*+ OPTIONS('upsert-enabled'='false') */{columns}\n{wanted.sql}"
     return f"INSERT INTO `{wanted.output}`{columns}\n{wanted.sql}"

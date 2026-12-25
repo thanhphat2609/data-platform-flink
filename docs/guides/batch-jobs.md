@@ -13,6 +13,21 @@ A batch job does its work and is over: the totals of yesterday, or a copy of a t
 
 ![The form of a batch job with four tasks](../images/batch-edit-light.png)
 
+## Rows that are there already
+
+When a task writes into a table of the lake, choose what happens to the rows that are in it:
+
+| | |
+|---|---|
+| **Keep them** | The results are added. If the table has a key, a row with the same key is replaced |
+| **Replace the whole table** | Only the new results are in it afterwards. Use it for a full copy, such as `SELECT * FROM customers`: rows that were deleted in the source go, too |
+
+Readers see the old rows until the task has succeeded, then the new ones. If it fails, the old ones stay.
+
+- If the query gives **no rows at all**, the old rows stay.
+- Only one task can fill a table that is replaced. The platform refuses a second job for it, because one would delete the rows of the other.
+- Do not use `{{ start }}` and `{{ end }}` with it, unless only that period should be in the table.
+
 ## The period of a run
 
 A run is about a time, not about "now". The daily run of 6:00 is about the time from 6:00 yesterday to 6:00 today. Write it in the SQL like this:
@@ -32,7 +47,7 @@ GROUP BY c.tier
 So the same run can be done again later with the same result. Two things help with that:
 
 - Always filter with `{{ start }}` and `{{ end }}`.
-- Write into a table with a **key**: then a second run replaces the rows. Without a key they are there twice.
+- Write into a table with a **key**, or replace the whole table. Otherwise a second run adds the same rows again.
 
 A job that starts after another one gets the period of that job. A job without any schedule gets yesterday.
 
@@ -57,7 +72,7 @@ A job that starts after another one gets the period of that job. A job without a
 - **Tables of MySQL and SQL Server**: see [Connections](connections.md).
 - Not Kafka tables with a key: Flink cannot read those in a batch job.
 
-Results go to a table of a database, or to a Kafka topic. The platform does not create tables in databases: ask who looks after the database.
+Results go to a table of [the lake](lake.md) or of a database, or to a Kafka topic. The platform does not create tables in databases: ask who looks after the database.
 
 ## For the data team
 

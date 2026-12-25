@@ -15,7 +15,7 @@ const NEW: BatchJobInput = {
   retries: 2,
   retry_minutes: 1,
   max_minutes: 60,
-  tasks: [{ name: "first_task", sql: "", output: "", depends_on: [], parallelism: 1 }],
+  tasks: [{ name: "first_task", sql: "", output: "", depends_on: [], parallelism: 1, replace: false }],
 };
 
 function inputOf(job: BatchJob): BatchJobInput {

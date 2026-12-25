@@ -15,8 +15,6 @@ import { BatchJobsPage } from "./pages/batch/BatchJobsPage";
 import { RunPage } from "./pages/batch/RunPage";
 import { ConnectionsPage } from "./pages/connections/ConnectionsPage";
 import { FunctionsPage } from "./pages/functions/FunctionsPage";
-import { IngestionForm } from "./pages/ingestion/IngestionForm";
-import { IngestionPage } from "./pages/ingestion/IngestionPage";
 import { LakePage } from "./pages/lake/LakePage";
 import { JobPage } from "./pages/jobs/JobPage";
 import { JobsPage } from "./pages/jobs/JobsPage";
@@ -56,8 +54,6 @@ function Shell() {
               <Route path="/tables" element={<TablesPage />} />
               <Route path="/tables/new" element={<TableFormPage />} />
               <Route path="/tables/:id" element={<TableFormPage />} />
-              <Route path="/ingestion" element={<IngestionPage />} />
-              <Route path="/ingestion/new" element={<IngestionForm />} />
               <Route path="/jobs" element={<JobsPage />} />
               <Route path="/jobs/new" element={<JobFormPage />} />
               <Route path="/jobs/:id" element={<JobPage />} />

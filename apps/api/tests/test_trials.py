@@ -54,10 +54,10 @@ def test_the_last_digits_of_a_sum_do_not_count(key: str) -> None:
 
 
 def test_only_columns_that_both_have_are_compared() -> None:
-    old = results(message(city="Hue", gone=1, _ingested_at="1"), columns="city gone _ingested_at")
-    new = results(message(city="Hue", fresh=1, _ingested_at="2"), columns="city fresh _ingested_at")
+    old = results(message(city="Hue", gone=1), columns="city gone")
+    new = results(message(city="Hue", fresh=1), columns="city fresh")
     found = compare(old, new)
-    assert (found.same, found.changed) == (1, 0), "every copy has another time of copying"
+    assert (found.same, found.changed) == (1, 0)
     assert (found.new_columns, found.gone_columns) == (["fresh"], ["gone"])
 
 

@@ -31,7 +31,6 @@ _NEAREST = {
     "TIMESTAMP": "TIMESTAMP(6)",
     "TIMESTAMP_LTZ": "TIMESTAMP_LTZ(6)",
 }
-_WIDER = {("INT", "BIGINT"), ("FLOAT", "DOUBLE")}
 _KEYS = {"BOOLEAN", "INT", "BIGINT", "DATE", "STRING", "BYTES", "TIME(0)", "TIMESTAMP(6)", "TIMESTAMP_LTZ(6)"}
 
 Column = dict[str, str]  # {"name": ..., "type": ...}
@@ -83,18 +82,6 @@ def lake_columns(columns: list[Column]) -> list[Column]:
 def can_be_key(written: str) -> bool:
     kind = lake_type(written)
     return kind.name in _KEYS or kind.name == "DECIMAL"
-
-
-def after_change(stored: str, source: str) -> str | None:
-    """The type of a lake column once its source has another type, or None if the new values do not fit into it."""
-    old, new = lake_type(stored), lake_type(source)
-    if old == new or (new.name, old.name) in _WIDER:
-        return stored
-    if (old.name, new.name) in _WIDER:
-        return str(new)
-    if old.name == new.name == "DECIMAL" and old.numbers[1] == new.numbers[1]:
-        return str(max(old, new, key=lambda kind: kind.numbers[0]))
-    return None
 
 
 class _Reader:

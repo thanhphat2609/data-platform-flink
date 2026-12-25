@@ -31,7 +31,7 @@ Schedules, batch jobs on Flink, the Flink Kubernetes Operator, and PyFlink. For 
 | SQL page on the SQL Gateway; tables ready to use | 1 |
 | From a query to a job through a form; savepoint, deploy, check, go back | 2 |
 | Approval before production | 4 |
-| Ingestion into tables with a few clicks | 6 |
+| Ingestion into tables with a few clicks | 6, then removed: [decision 0008](../adr/0008-no-ingestion-feature.md) |
 | Shadow testing; advice on size (simple rules, no machine learning) | 8 |
 
 Different here: Docker in place of their own setup, batch jobs with schedules, and PyFlink.
