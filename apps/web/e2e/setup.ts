@@ -1,5 +1,5 @@
 // Sign in once, and start with an empty platform.
-import { request, type FullConfig } from "@playwright/test";
+import { request, type APIRequestContext, type FullConfig } from "@playwright/test";
 
 const ADMIN = {
   email: process.env.ADMIN_EMAIL ?? "admin@example.com",
@@ -11,8 +11,19 @@ export default async function setup(config: FullConfig) {
   const api = await request.newContext({ baseURL, extraHTTPHeaders: { "X-Requested-With": "tests" } });
   const signedIn = await api.post("/api/v1/auth/sign-in", { data: ADMIN });
   if (!signedIn.ok()) throw new Error(`Cannot sign in: ${signedIn.status()} ${await signedIn.text()}`);
-  for (const kind of ["worksheets", "tables"])
+  await stopJobs(api);
+  for (const kind of ["worksheets", "jobs", "tables"])
     for (const { id } of await (await api.get(`/api/v1/${kind}`)).json()) await api.delete(`/api/v1/${kind}/${id}`);
   await api.storageState({ path: storageState as string });
   await api.dispose();
+}
+
+async function stopJobs(api: APIRequestContext) {
+  const running = async () =>
+    (await (await api.get("/api/v1/jobs")).json()).filter(
+      (job: { deployment?: { ended_at: string | null } }) => job.deployment && !job.deployment.ended_at,
+    );
+  for (const { id } of await running()) await api.post(`/api/v1/jobs/${id}/stop`);
+  for (let look = 0; look < 60 && (await running()).length; look += 1)
+    await new Promise((wait) => setTimeout(wait, 500));
 }

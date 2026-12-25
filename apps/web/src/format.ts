@@ -21,6 +21,17 @@ export function duration(from: string, to: string | null): string {
   return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 }
 
+export function bytes(count: number): string {
+  const [unit, size] = (
+    [
+      ["GB", 1e9],
+      ["MB", 1e6],
+      ["kB", 1e3],
+    ] as const
+  ).find(([, length]) => count >= length) ?? ["B", 1];
+  return `${(count / size).toLocaleString("en", { maximumFractionDigits: 1 })} ${unit}`;
+}
+
 /** One cell of a result. Objects and lists become JSON. */
 export function cell(value: unknown): string {
   return typeof value === "object" && value !== null ? JSON.stringify(value) : String(value);

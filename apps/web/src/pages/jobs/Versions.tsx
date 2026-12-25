@@ -1,0 +1,55 @@
+import { useState } from "react";
+import type { Job } from "../../api";
+import { ago, exact } from "../../format";
+
+interface Props {
+  job: Job;
+  active: boolean;
+  onDeploy: (version: number) => void;
+}
+
+/** Every version with its SQL. The open one is the newest at first. */
+export function Versions({ job, active, onDeploy }: Props) {
+  const [open, setOpen] = useState(job.newest_version.number);
+  const version = job.versions.find(({ number }) => number === open) ?? job.newest_version;
+  const running = active ? job.deployment!.version : null;
+  return (
+    <div className="versions">
+      <ul className="versions__list" aria-label="Versions">
+        {job.versions.map(({ number, note, created_at, created_by }) => (
+          <li key={number}>
+            <button type="button" aria-pressed={number === version.number} onClick={() => setOpen(number)}>
+              <span>
+                Version {number}
+                {number === running && <span className="muted"> · runs now</span>}
+              </span>
+              {note && <span>{note}</span>}
+              <span className="muted small" title={exact(created_at)}>
+                {ago(created_at)} by {created_by}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="versions__sql">
+        <div className="versions__bar">
+          <span className="muted small">
+            Writes to <code>{version.output}</code>, parallelism {version.parallelism},{" "}
+            {version.forget_after_days ? `forgets keys after ${version.forget_after_days} days` : "forgets nothing"}
+          </span>
+          {version.number !== running && (
+            <button
+              className="btn btn--ghost"
+              type="button"
+              disabled={job.busy}
+              onClick={() => onDeploy(version.number)}
+            >
+              Deploy version {version.number}
+            </button>
+          )}
+        </div>
+        <pre>{version.sql}</pre>
+      </div>
+    </div>
+  );
+}

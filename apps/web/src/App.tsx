@@ -5,10 +5,13 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Sidebar } from "./components/Sidebar";
 import { Loading, NotFound } from "./components/states";
 import { HistoryPage } from "./pages/HistoryPage";
+import { JobPage } from "./pages/jobs/JobPage";
+import { JobsPage } from "./pages/jobs/JobsPage";
 import { TableFormPage } from "./pages/tables/TableFormPage";
 import { TablesPage } from "./pages/tables/TablesPage";
 
-// This page has the code editor, which is large: load it only when somebody opens it.
+// These pages have the code editor, which is large: load it only when somebody opens one.
+const JobFormPage = lazy(() => import("./pages/jobs/JobFormPage").then((module) => ({ default: module.JobFormPage })));
 const WorksheetsPage = lazy(() =>
   import("./pages/worksheets/WorksheetsPage").then((module) => ({ default: module.WorksheetsPage })),
 );
@@ -34,6 +37,10 @@ function Shell() {
               <Route path="/tables" element={<TablesPage />} />
               <Route path="/tables/new" element={<TableFormPage />} />
               <Route path="/tables/:id" element={<TableFormPage />} />
+              <Route path="/jobs" element={<JobsPage />} />
+              <Route path="/jobs/new" element={<JobFormPage />} />
+              <Route path="/jobs/:id" element={<JobPage />} />
+              <Route path="/jobs/:id/edit" element={<JobFormPage />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>

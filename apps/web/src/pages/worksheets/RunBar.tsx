@@ -1,15 +1,8 @@
-import { Play, Server, Square } from "lucide-react";
+import { Play, Server, Square, Workflow } from "lucide-react";
 import { api, type ReadFrom } from "../../api";
+import { ReadFromSelect } from "../../components/ReadFromSelect";
 import { useLoad } from "../../components/ui";
 import { plural } from "../../format";
-
-const FROM: { value: ReadFrom; label: string }[] = [
-  { value: "earliest", label: "the oldest message" },
-  { value: "24h", label: "24 hours ago" },
-  { value: "1h", label: "1 hour ago" },
-  { value: "15m", label: "15 minutes ago" },
-  { value: "latest", label: "now: only new messages" },
-];
 
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 
@@ -34,9 +27,10 @@ interface Props {
   selected: boolean;
   onRun: () => void;
   onStop: () => void;
+  onSaveAsJob: () => void;
 }
 
-export function RunBar({ from, onFrom, active, busy, selected, onRun, onStop }: Props) {
+export function RunBar({ from, onFrom, active, busy, selected, onRun, onStop, onSaveAsJob }: Props) {
   return (
     <div className="run-bar">
       <button className="btn btn--primary" type="button" disabled={busy} title={`${MOD} + Enter`} onClick={onRun}>
@@ -47,16 +41,11 @@ export function RunBar({ from, onFrom, active, busy, selected, onRun, onStop }: 
         <Square size={14} aria-hidden="true" />
         Stop
       </button>
-      <label className="run-bar__from">
-        Read from
-        <select value={from} onChange={(event) => onFrom(event.target.value as ReadFrom)}>
-          {FROM.map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ReadFromSelect label="Read from" value={from} onChange={onFrom} />
+      <button className="btn btn--ghost" type="button" onClick={onSaveAsJob}>
+        <Workflow size={14} aria-hidden="true" />
+        Save as job
+      </button>
       <ClusterChip />
     </div>
   );

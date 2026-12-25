@@ -100,6 +100,7 @@ export function WorksheetsPage() {
               selected={selected}
               onRun={run}
               onStop={() => void query.stop()}
+              onSaveAsJob={() => navigate("/jobs/new", { state: { sql: current.sql } })}
             />
             <Results query={query.query} error={query.error} />
           </>

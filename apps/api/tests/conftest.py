@@ -9,6 +9,7 @@ from app.config import Settings
 from app.db.models import Base
 from app.main import app
 
+from .fake_cluster import FakeCluster
 from .fake_gateway import FakeGateway
 
 DATABASE = os.environ["DPF_TEST_DATABASE_URL"]  # scripts/test-api.sh sets it
@@ -29,6 +30,9 @@ def settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
         "KAFKA_BOOTSTRAP": "127.0.0.1:1",
         "LIVE_GATEWAY": "http://127.0.0.1:1",
         "LIVE_JOBMANAGER": "http://127.0.0.1:1",
+        "JOBS_GATEWAY": "http://127.0.0.1:1",
+        "JOBS_JOBMANAGER": "http://127.0.0.1:1",
+        "WATCH_EVERY_SECONDS": "0.05",
         "ADMIN_EMAIL": ADMIN["email"],
         "ADMIN_PASSWORD": ADMIN["password"],
         "COOKIE_SECURE": "false",
@@ -44,11 +48,17 @@ def gateway() -> FakeGateway:
 
 
 @pytest.fixture
-def anonymous(settings: Settings, gateway: FakeGateway) -> Iterator[TestClient]:
+def cluster(gateway: FakeGateway) -> FakeCluster:
+    return FakeCluster(gateway)
+
+
+@pytest.fixture
+def anonymous(settings: Settings, gateway: FakeGateway, cluster: FakeCluster) -> Iterator[TestClient]:
     """The real server with a real database, and a stand-in for Flink."""
     with TestClient(app, headers={"X-Requested-With": "test"}) as client:
         services = app.state.services
-        services.live._http = gateway.client()
+        services.live._http = services.jobs._http = gateway.client()
+        services.jobs_cluster._http = cluster.client()
         yield client
         with services.engine.begin() as connection:
             names = ", ".join(Base.metadata.tables)
@@ -59,3 +69,15 @@ def anonymous(settings: Settings, gateway: FakeGateway) -> Iterator[TestClient]:
 def client(anonymous: TestClient) -> TestClient:
     assert anonymous.post("/api/v1/auth/sign-in", json=ADMIN).status_code == 200
     return anonymous
+
+
+TOTALS = {"name": "totals", "topic": "totals", "columns": [{"name": "city", "type": "STRING"}], "key_columns": ["city"]}
+
+
+def make_job(client: TestClient) -> dict:
+    """The job "Totals", which reads "orders" and writes "totals". It is not deployed."""
+    for table in (ORDERS, TOTALS):
+        assert client.post("/api/v1/tables", json=table).status_code == 201
+    job = client.post("/api/v1/jobs", json={"name": "Totals", "sql": "SELECT city FROM orders", "output": "totals"})
+    assert job.status_code == 201, job.text
+    return job.json()

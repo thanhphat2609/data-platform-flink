@@ -69,7 +69,7 @@ test("a worksheet saves by itself, and can be renamed and deleted", async ({ pag
 
 test("start from a table", async ({ page }) => {
   await page.goto("/worksheets");
-  await page.getByRole("button", { name: "Query orders" }).click();
+  await page.getByRole("button", { name: "Query orders", exact: true }).click();
   await expect(editor(page)).toContainText("FROM orders");
   await run(page).click();
   await expect(rows(page).first()).toBeVisible();

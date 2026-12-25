@@ -11,6 +11,11 @@ ADD --chown=flink:flink --chmod=644 \
   ${MAVEN_MIRROR}/org/apache/flink/${KAFKA_CONNECTOR} \
   /opt/flink/lib/
 
+# Every log line names its job, so that the platform can show the log of one job. Files stay small to read.
+RUN sed -i -e 's/%-5p %-60c %x/%-5p [%X{flink-job-id}] %-60c/' -e 's/size.size=100MB/size.size=10MB/' \
+    conf/log4j-console.properties; \
+  test "$(grep -c 'flink-job-id' conf/log4j-console.properties)" = 2
+
 COPY shared.yaml /tmp/shared.yaml
 RUN set -eu; \
   for fs in s3 azure; do \

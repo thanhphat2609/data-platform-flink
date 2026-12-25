@@ -22,7 +22,7 @@ test("nothing is wider than a phone", async ({ page, request }) => {
 test("dialogs close with Escape and give the focus back", async ({ page, request }) => {
   await addOrders(request);
   await page.goto("/tables");
-  const button = page.getByRole("button", { name: "Delete orders" });
+  const button = page.getByRole("button", { name: "Delete orders", exact: true });
   await button.click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");

@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from .api import auth, cluster, queries, tables, worksheets
+from .api import auth, cluster, job_actions, jobs, queries, tables, worksheets
 from .config import Settings
 from .db.session import migrate
 from .flink.errors import FlinkError
@@ -24,13 +24,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     with services.sessions() as db:
         create_first_admin(db, settings.admin_email, settings.admin_password)
         close_forgotten(db)
+    services.watcher.start()
     yield
     await services.close()
 
 
 app = FastAPI(title="Data Platform Flink", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
 api = APIRouter(prefix="/api/v1")
-for part in (auth, tables, worksheets, queries, cluster):
+for part in (auth, tables, worksheets, queries, jobs, job_actions, cluster):
     api.include_router(part.router)
 
 

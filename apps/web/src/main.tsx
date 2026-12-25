@@ -8,11 +8,13 @@ import "./styles/shell.css";
 import "./styles/controls.css";
 import "./styles/content.css";
 import "./styles/badges.css";
+import "./styles/tabs.css";
 import "./styles/states.css";
 import "./styles/dialogs.css";
 import "./styles/sign-in.css";
 import "./styles/worksheets.css";
 import "./styles/tables.css";
+import "./styles/jobs.css";
 
 initTheme();
 

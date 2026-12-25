@@ -100,6 +100,20 @@ select {
   border-radius: 6px;
   font: inherit;
 }
+.read-from {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--color-muted-foreground);
+}
+/* A box or a dot to choose has its own size. */
+input:is([type="checkbox"], [type="radio"]) {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
 input.mono {
   font-family: var(--font-mono), monospace;
 }

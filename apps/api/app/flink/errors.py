@@ -4,7 +4,7 @@ import json
 import re
 
 _NAME = r"(?:[\w$]+\.)+[\w$]*(?:Exception|Error|Throwable)"
-_CAUSE = re.compile(rf"^(?:Caused by: )?{_NAME}: (.+?)(?=^\tat |^\s*\.\.\. |\Z)", re.M | re.S)
+_CAUSE = re.compile(rf"^(?:Caused by: )?{_NAME}: (.+?)(?=^\tat |^Caused by: |^\s*\.\.\. |\Z)", re.M | re.S)
 _PLACE = re.compile(r"(?:From|At|at) line (\d+), column (\d+)(?: to line \d+, column \d+)?:?\s*")
 _EXPECTED = re.compile(r"\s*Was expecting.*", re.S)
 

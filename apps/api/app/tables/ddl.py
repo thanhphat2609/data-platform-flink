@@ -28,18 +28,18 @@ def check_type(text: str) -> str:
     return text
 
 
-def create_table(table: StreamTable, bootstrap: str, read_from: ReadFrom, now: float) -> str:
+def create_table(table: StreamTable, bootstrap: str, read_from: ReadFrom, now: float, group: str = "") -> str:
+    """`group` is the name under which Kafka's tools show how far a job has read."""
     lines = [f"`{column['name']}` {column['type']}" for column in table.columns]
     if table.time_column:
         lines.append(f"WATERMARK FOR `{table.time_column}` AS `{table.time_column}` - {_interval(table.late_seconds)}")
+    if table.key_columns:
+        lines.append(f"PRIMARY KEY ({', '.join(f'`{name}`' for name in table.key_columns)}) NOT ENFORCED")
     options = {
-        "connector": "kafka",
         "topic": table.topic,
         "properties.bootstrap.servers": bootstrap,
-        "format": "json",
-        "json.timestamp-format.standard": "ISO-8601",
-        "json.ignore-parse-errors": "true",  # one bad message must not stop a query
-        **_start(read_from, now),
+        **({"properties.group.id": group} if group else {}),
+        **(_latest_of_each_key() if table.key_columns else _all_messages(read_from, now)),
     }
     written = ",\n  ".join(f"'{key}' = '{value}'" for key, value in options.items())
     body = ",\n  ".join(lines)
@@ -52,6 +52,23 @@ def _interval(seconds: int) -> str:
     hours, minute = divmod(minutes, 60)
     day, hour = divmod(hours, 24)
     return f"INTERVAL '{day} {hour:02}:{minute:02}:{second:02}' DAY TO SECOND"
+
+
+def _json(prefix: str = "") -> dict[str, str]:
+    return {
+        f"{prefix}format": "json",
+        f"{prefix}json.timestamp-format.standard": "ISO-8601",
+        f"{prefix}json.ignore-parse-errors": "true",  # one bad message must not stop a query
+    }
+
+
+def _all_messages(read_from: ReadFrom, now: float) -> dict[str, str]:
+    return {"connector": "kafka", **_json(), **_start(read_from, now)}
+
+
+def _latest_of_each_key() -> dict[str, str]:
+    """This connector always reads the whole topic: only then it knows the row of every key."""
+    return {"connector": "upsert-kafka", **_json("key."), **_json("value.")}
 
 
 def _start(read_from: ReadFrom, now: float) -> dict[str, str]:

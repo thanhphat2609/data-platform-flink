@@ -1,5 +1,6 @@
 """Tables: Kafka topics that SQL can read."""
 
+import asyncio
 import time
 from datetime import datetime
 
@@ -9,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db.models import StreamTable
+from ..jobs.store import jobs_with
 from ..tables.ddl import FIELD, NAME, TOPIC, check_type, create_table
 from ..tables.infer import columns_of
 from .deps import Db, Me, Platform
@@ -40,6 +42,7 @@ class TableInput(BaseModel):
     columns: list[Column] = Field(min_length=1, max_length=500)
     time_column: str | None = None
     late_seconds: int = Field(5, ge=0, le=86400)
+    key_columns: list[str] = Field([], max_length=20)
 
     @field_validator("name")
     @classmethod
@@ -62,7 +65,13 @@ class TableInput(BaseModel):
             raise ValueError("Two columns have the same name")
         if self.time_column and not types.get(self.time_column, "").upper().startswith("TIMESTAMP"):
             raise ValueError("The time column must be one of the columns, with a TIMESTAMP type")
+        if len(set(self.key_columns)) != len(self.key_columns) or not types.keys() >= set(self.key_columns):
+            raise ValueError("The key must be some of the columns")
         return self
+
+
+class NewTable(TableInput):
+    create_topic: bool = False  # for the results of a job: the topic does not exist yet
 
 
 class TableOut(TableInput):
@@ -88,11 +97,17 @@ def list_tables(_: Me, db: Db) -> list[TableOut]:
 
 
 @router.post("/tables", status_code=201)
-async def create(body: TableInput, me: Me, db: Db, platform: Platform) -> TableOut:
+async def create(body: NewTable, me: Me, db: Db, platform: Platform) -> TableOut:
     if db.scalar(select(StreamTable).where(StreamTable.name == body.name)):
         raise HTTPException(409, f"There is already a table {body.name}")
-    table = StreamTable(created_by=me.email, **body.model_dump())
-    return await _save(table, db, platform)
+    if body.create_topic and body.topic in await asyncio.to_thread(platform.topics.names):
+        raise HTTPException(409, f"There is already a topic {body.topic}. Add it under Tables, or take another name")
+    table = StreamTable(created_by=me.email, **body.model_dump(exclude={"create_topic"}))
+    await _check(table, platform)
+    if body.create_topic:
+        size = platform.settings.topic_partitions, platform.settings.topic_replication
+        await asyncio.to_thread(platform.topics.create, body.topic, *size, bool(body.key_columns))
+    return _save(table, db)
 
 
 @router.put("/tables/{table_id}")
@@ -102,12 +117,16 @@ async def change(table_id: str, body: TableInput, _: Me, db: Db, platform: Platf
         raise HTTPException(422, "A table keeps its name, because saved queries use it")
     for field, value in body.model_dump().items():
         setattr(table, field, value)
-    return await _save(table, db, platform)
+    await _check(table, platform)
+    return _save(table, db)
 
 
 @router.delete("/tables/{table_id}", status_code=204)
 def delete(table_id: str, _: Me, db: Db) -> None:
-    db.delete(_find(db, table_id))
+    table = _find(db, table_id)
+    if users := jobs_with(db, table.name):
+        raise HTTPException(409, f"Still used by: {', '.join(users)}. Change or delete these jobs first")
+    db.delete(table)
     db.commit()
 
 
@@ -132,12 +151,15 @@ def preview(name: str, _: Me, platform: Platform) -> Preview:
     )
 
 
-async def _save(table: StreamTable, db: Session, platform: Platform) -> TableOut:
+async def _check(table: StreamTable, platform: Platform) -> None:
     """Flink checks the table first, by planning a query on it: CREATE TABLE alone does not find every mistake."""
     statement = create_table(table, platform.settings.kafka_bootstrap, "latest", time.time())
     async with platform.live.session() as session:
         await session.run(statement)
         await session.run(f"EXPLAIN SELECT * FROM `{table.name}`")
+
+
+def _save(table: StreamTable, db: Session) -> TableOut:
     db.add(table)
     db.commit()
     return TableOut.model_validate(table)

@@ -3,7 +3,7 @@
 A self-service platform for Apache Flink: explore with live SQL, then turn a working query into a streaming or batch
 job. It runs on Docker, on one master machine and as many workers as needed.
 
-**Now:** milestones 0 and 1 are built. Next is milestone 2, streaming SQL jobs.
+**Now:** milestones 0 to 2 are built. Next is milestone 3, batch SQL jobs.
 
 ## Principles
 
@@ -21,7 +21,7 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 |---|---|---|
 | **0** (built) | **Foundation.** Repo rules, CI, docs, the Flink image, a local master and two workers | One command starts everything with sample Kafka data |
 | **1** (built) | **Live SQL.** Worksheet, saved tables, errors while typing | You query Kafka in the browser, with row and time limits |
-| 2 | **Streaming SQL jobs.** Save as job, deploy, savepoints, logs | A job survives losing a worker, and a bad upgrade rolls back |
+| **2** (built) | **Streaming SQL jobs.** Save as job, deploy, savepoints, logs | A job survives losing a worker, and a bad upgrade rolls back |
 | 3 | **Batch SQL jobs.** Schedules, a graph of tasks, retries; read MySQL and SQL Server directly | A daily job runs after the job it depends on |
 | 4 | **Users and operations.** Roles, approvals, audit log, alerts, metrics | Each person can do only what their role allows |
 | 5 | **PyFlink.** Python functions in SQL, then full jobs, on a cluster of their own | A `.py` job deploys and upgrades like a SQL job |
@@ -50,7 +50,21 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 - [x] Query history, CSV, light and dark, phone width
 - [x] Tests in a browser against the real cluster, in CI
 
+### 2. Streaming SQL jobs
+
+- [x] Save a query as a job, with a new table and topic for its results, made from its columns
+- [x] Versions that never change; Flink checks each one before it is saved
+- [x] Deploy: save the state, stop, start, check that it is healthy; go back by itself if it is not
+- [x] Stop with saved state, and go on later, also from the state of an older version
+- [x] How each job is doing, seen from the cluster all the time
+- [x] The log of one job, from all workers
+
 The other checklists are written when their milestone starts.
+
+## Known limits
+
+- Old savepoints and checkpoints are not deleted by the platform. They stay in shared storage.
+- A result can reach Kafka twice after a crash (at least once). With a key this does no harm.
 
 ## Not tested yet
 
