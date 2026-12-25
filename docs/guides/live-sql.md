@@ -42,6 +42,7 @@ GROUP BY window_start, window_end
 |---|---|
 | You press **Stop**, or run another one from the same page | |
 | 1,000 rows | Add a filter, or count instead of listing |
+| You close the page | After 30 seconds, so that nobody's slot is lost |
 | 5 minutes | A question that needs an answer all the time should be a job (milestone 2) |
 | The server restarts | Run it again |
 

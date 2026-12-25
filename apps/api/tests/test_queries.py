@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.queries import runner
 
 from .conftest import ORDERS
 from .fake_gateway import FakeGateway
@@ -64,6 +65,18 @@ def test_the_limits(client: TestClient, gateway: FakeGateway) -> None:
     running = client.post(URL, json={"sql": SQL}).json()
     assert client.post(URL, json={"sql": SQL}).status_code == 409
     assert until_over(client, running)["note"].startswith("Time limit reached")
+
+
+def test_a_query_stops_when_its_page_is_closed(
+    client: TestClient, gateway: FakeGateway, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(runner, "UNWATCHED_AFTER", 0.3)
+    gateway.endless = True
+    client.post(URL, json={"sql": SQL})
+    time.sleep(1)  # nobody asks for the rows
+    [record] = client.get(URL).json()
+    assert (record["status"], record["note"]) == ("stopped", "Stopped: its page was closed")
+    assert gateway.sessions == 0
 
 
 def test_a_failed_query_says_why(client: TestClient, gateway: FakeGateway) -> None:

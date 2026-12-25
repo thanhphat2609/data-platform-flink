@@ -37,7 +37,7 @@ The browser talks to the web app only. The API is the one part that talks to Fli
 2. It opens a session on the live SQL Gateway, creates those tables in it, and starts the query.
 3. It reads the changes that Flink sends (a new row, a changed row, a deleted row) and keeps the rows as they are now.
 4. The browser asks every second: is there something new?
-5. The query stops when you stop it, at 1,000 rows, or after 5 minutes. Then the session is closed and the slot is free.
+5. The query stops when you stop it, when its page is closed, at 1,000 rows, or after 5 minutes. Then the session is closed and the slot is free.
 
 A user never writes `CREATE TABLE`. The API writes it from the saved table, so nobody can point a table at another server or see its settings.
 

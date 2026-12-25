@@ -1,9 +1,11 @@
-"""Runs live queries, and keeps the rows of each until its page is closed or the user starts another.
+"""Runs live queries, and keeps the rows of the last ones of each user.
 
-A query on Kafka never ends by itself. So every query stops at one of: enough rows, the time limit, or the user.
+A query on Kafka never ends by itself. So every query stops at one of: enough rows, the time limit, the user, or
+nobody looking at it any more.
 """
 
 import asyncio
+import time
 from contextlib import aclosing
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -19,6 +21,7 @@ from ..flink.gateway import Gateway
 from .changelog import LiveRows
 
 KEPT_PER_USER = 10
+UNWATCHED_AFTER = 30  # seconds. An open page asks every second
 
 
 class TooMany(Exception):
@@ -40,6 +43,7 @@ class Query:
     started_at: datetime = field(default_factory=utcnow)
     ended_at: datetime | None = None
     task: asyncio.Task[None] | None = None
+    last_look: float = field(default_factory=time.monotonic)
 
     @property
     def active(self) -> bool:
@@ -70,7 +74,10 @@ class QueryRunner:
 
     def get(self, user_id: str, query_id: str) -> Query | None:
         query = self._queries.get(query_id)
-        return query if query and query.user_id == user_id else None
+        if query is None or query.user_id != user_id:
+            return None
+        query.last_look = time.monotonic()
+        return query
 
     async def stop(self, query: Query, note: str = "Stopped by you") -> None:
         if query.active and query.task:
@@ -111,6 +118,8 @@ class QueryRunner:
             async with aclosing(session.stream(query.sql)) as pages:
                 async for page in pages:
                     self._take(query, page.columns, page.changes)
+                    if time.monotonic() - query.last_look > UNWATCHED_AFTER:
+                        return "stopped", "Stopped: its page was closed"
                     if query.live.full:
                         return "finished", f"Row limit reached ({self._settings.query_max_rows:,} rows)"
         return "finished", "All rows are here"
