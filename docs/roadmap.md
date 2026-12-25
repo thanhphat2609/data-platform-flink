@@ -3,7 +3,7 @@
 A self-service platform for Apache Flink: explore with live SQL, then turn a working query into a streaming or batch
 job. It runs on Docker, on one master machine and as many workers as needed.
 
-**Now:** milestones 0 to 6 are built. Next is milestone 7, looking after the Iceberg tables.
+**Now:** milestones 0 to 7 are built. Next is milestone 8, safer releases.
 
 ## Principles
 
@@ -26,7 +26,7 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 | **4** (built) | **Users and operations.** Roles, approvals, audit log, alerts, metrics | Each person can do only what their role allows |
 | **5** (built) | **PyFlink.** Python functions in SQL, then full jobs, on a cluster of their own | A `.py` job deploys and upgrades like a SQL job |
 | **6** (built) | **Iceberg catalog and ingestion.** One central catalog; Kafka and database changes into tables | A new table is set up in minutes; a breaking schema change pauses safely |
-| 7 | **Iceberg maintenance.** Compaction, snapshot expiry, orphan files | Files are merged only when needed, without stopping ingestion |
+| **7** (built) | **Iceberg maintenance.** Compaction, snapshot expiry, orphan files | Files are merged only when needed, without stopping ingestion |
 | 8 | **Safer releases.** Shadow testing, scaling advice | A new version is tested beside the old one |
 | 9 | **Real VMs on Azure.** One master and two workers | Everything works there, and a third worker joins easily |
 
@@ -98,6 +98,14 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 - [x] A source that changes: the copy is paused before it is wrong, its team is told, and it goes on where it was
 - [ ] The same on Azure Data Lake Storage (milestone 9)
 
+### 7. Iceberg maintenance
+
+- [x] The size of each table and its files, measured from the catalog alone
+- [x] Small files are merged when enough of them are there, while copies and jobs go on
+- [x] Old versions and lost files are deleted, late enough for a backup and for slow jobs
+- [x] Each piece of work is written down, with the numbers before and after; a failure is told to the team
+- [x] A page for all of it, with buttons to do it now
+
 The other checklists are written when their milestone starts.
 
 ## Known limits
@@ -110,7 +118,8 @@ The other checklists are written when their milestone starts.
 - Backups are on the master's own disk until `BACKUP_DIR` points to shared storage.
 - A result can reach Kafka twice after a crash (at least once). With a key this does no harm.
 
-- The files of the lake are not merged or cleaned yet (milestone 7), so tables that change a lot get slower.
+- One table of the lake is looked after at a time. With hundreds of busy tables this would be too slow.
+- A streaming job that reads the lake cannot go on after a stop of more than 48 hours.
 - Rows of the minute before a copy is paused can have empty values. New columns are not filled for old rows.
 - Everything in the lake is open to everybody who signs in. There are no rights for each table.
 
@@ -118,6 +127,7 @@ The other checklists are written when their milestone starts.
 
 - SQL Server as a source, as a target, and following its changes.
 - The catalog going away while jobs write.
+- Merging files of large tables, with many gigabytes.
 - Alerts to a real Slack. The tests use a small server that takes the same message.
 - Real VMs, the firewall between them, and Azure storage (milestone 9).
 - Losing the whole master machine, or the shared storage. The JobManager alone is tested.

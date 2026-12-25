@@ -1,6 +1,7 @@
 """A stand-in for Apache Polaris: it keeps the schemas of tables, and refuses what the real one refuses."""
 
 import json
+import time
 from dataclasses import dataclass, field
 
 import httpx
@@ -20,6 +21,30 @@ class FakeCatalog:
     def fields(self, table: str) -> dict[str, str | dict]:
         """The columns of a table now, and their types."""
         return {one["name"]: one["type"] for one in self.tables[table]["schemas"][-1]["fields"]}
+
+    def write(self, table: str, files: int, size: int, deletes: int = 0) -> None:
+        """A commit of a job. Each file has one row, and the deleted rows are in one file."""
+        added = {"added-data-files": files, "added-files-size": size, "added-delete-files": int(deletes > 0)}
+        now = self._newest(table)
+        totals = {"data-files": files, "files-size": size, "records": files}
+        totals |= {"delete-files": int(deletes > 0), "position-deletes": deletes}
+        together = {f"total-{name}": int(now.get(f"total-{name}", 0)) + more for name, more in totals.items()}
+        self._commit(table, {"operation": "append", **added, **together})
+
+    def merge(self, table: str) -> None:
+        size = self._newest(table)["total-files-size"]
+        self._commit(table, {"operation": "replace", "total-data-files": 1, "total-files-size": size})
+
+    def _newest(self, table: str) -> dict:
+        return self.tables[table].get("snapshots", [{"summary": {}}])[-1]["summary"]
+
+    def _commit(self, table: str, summary: dict) -> None:
+        found = self.tables[table]
+        versions = found.get("snapshots", [])
+        number = len(versions) + 1
+        new = {"snapshot-id": number, "sequence-number": number, "timestamp-ms": int(time.time() * 1000)}
+        new["summary"] = {name: str(value) for name, value in summary.items()}
+        found["snapshots"], found["current-snapshot-id"] = [*versions, new], number
 
     def _answer(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path

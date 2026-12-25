@@ -19,6 +19,8 @@ from .jobs.watcher import Watcher
 from .lake.catalog import Catalog
 from .lake.options import Lake
 from .loop import Loop
+from .maintenance.keeper import Keeper
+from .maintenance.planner import Planner
 from .operations.alerts import Alerts
 from .operations.sampler import Sampler
 from .queries.runner import QueryRunner
@@ -54,12 +56,16 @@ class Services:
         self.attempts = Attempts()
         self.sources = Sources(self.live, self.topics, self.secrets)
         source_watcher = SourceWatcher(self.sources, self.sessions, self.deployer)
+        planner = Planner(self.catalog, self.sessions, settings)
+        keeper = Keeper(self.runner, self.python_cluster, self.catalog, lake, self.sessions, settings)
         cleanup = Cleanup(self.jobs_cluster, self.sessions, settings.states_to_keep)
         self._loops = [
             Loop(self.batch.look, settings.watch_every_seconds),
             Loop(self.alerts.send_new, settings.watch_every_seconds),
             Loop(cleanup.look, settings.clean_up_every_seconds),
             Loop(source_watcher.look, settings.check_sources_every_seconds),
+            Loop(planner.look, settings.look_after_lake_every_seconds),
+            Loop(keeper.look, settings.watch_every_seconds),
         ]
         self.watchers: dict[str, Watcher] = {}
         for name, cluster in ((JOBS, self.jobs_cluster), (PYTHON, self.python_cluster)):

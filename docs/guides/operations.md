@@ -28,7 +28,8 @@ A message is sent when
 
 - a streaming job fails, or tries to start again for more than 5 minutes,
 - a new version is not healthy, or was taken back,
-- a run of a batch job fails.
+- a run of a batch job fails,
+- the files of a table of the lake could not be looked after.
 
 *Set up → Alert channels*: make an incoming webhook in Slack, or in any chat that takes `{"text": "…"}`, and paste its address. A channel gets the alerts of one team, or of all. It is saved only if it takes a first message. The address is stored locked, because who knows it can write there.
 
@@ -64,7 +65,7 @@ docker start flink-master-api-1 flink-master-catalog-1
 
 Jobs run on meanwhile. The API finds them again when it starts.
 
-**Tables of the lake go back to the time of the backup too.** Rows that were written after it are gone from them. Start their [ingestions](ingestion.md) again without state, so that everything is copied anew.
+**Tables of the lake go back to the time of the backup too.** Rows that were written after it are gone from them. Start their [ingestions](ingestion.md) again without state, so that everything is copied anew. This works with a backup of the last 48 hours only: [older files of the lake are deleted](ingestion.md#its-files-are-looked-after).
 
 ## Settings of the API
 

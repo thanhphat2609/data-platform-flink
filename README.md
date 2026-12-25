@@ -2,7 +2,7 @@
 
 A self-service data platform for Apache Flink: explore Kafka with live SQL, turn a working query into a streaming or batch job, and keep the results in Iceberg tables. It runs on Docker, on one master machine and as many workers as you need.
 
-> **Status: milestone 6 of 9, the lake and ingestion.** You can explore Kafka topics and database tables with SQL in the browser, copy them into Iceberg tables that stay up to date, turn a query into a job that always runs, build scheduled jobs with several tasks, add Python where SQL is not enough, and work in teams, with reviews, alerts and charts. **Not tested:** SQL Server, real VMs and Azure. See the [roadmap](docs/roadmap.md).
+> **Status: milestone 7 of 9, looking after the lake.** You can explore Kafka topics and database tables with SQL in the browser, copy them into Iceberg tables that stay up to date, turn a query into a job that always runs, build scheduled jobs with several tasks, add Python where SQL is not enough, and work in teams, with reviews, alerts and charts. **Not tested:** SQL Server, real VMs and Azure. See the [roadmap](docs/roadmap.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/worksheet-dark.png">
@@ -93,7 +93,7 @@ A batch job runs its tasks in order, by a schedule or after another job.
   <img alt="A run of a batch job: a graph of four tasks that succeeded, and the SQL and log of one of them" src="docs/images/batch-run-light.png">
 </picture>
 
-Copy a topic or a table of a database into the lake without SQL. When its source changes so that the copy would be wrong, it is paused and you choose how it goes on.
+Copy a topic or a table of a database into the lake without SQL. When its source changes so that the copy would be wrong, it is paused and you choose how it goes on. The files of the lake are merged and cleaned by themselves.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/ingestion-dark.png">

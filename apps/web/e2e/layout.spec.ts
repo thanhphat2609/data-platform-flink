@@ -11,6 +11,7 @@ const PAGES = [
   "/functions/new",
   "/connections",
   "/operations",
+  "/lake",
   "/reviews",
   "/audit",
   "/people",

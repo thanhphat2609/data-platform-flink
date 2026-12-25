@@ -22,6 +22,9 @@
   box-shadow: 0 16px 48px color-mix(in srgb, var(--color-foreground) 18%, transparent);
   overflow: hidden;
 }
+.dialog--wide {
+  width: min(880px, 100%);
+}
 @media (prefers-reduced-motion: no-preference) {
   .dialog {
     animation: dialog-in 0.12s ease-out;
@@ -57,4 +60,13 @@
 }
 .changes dd {
   margin: 2px 0 0;
+}
+.work {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+}
+.work .btn {
+  flex: none;
 }

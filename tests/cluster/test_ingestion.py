@@ -75,3 +75,27 @@ def test_a_copy_follows_its_source_and_survives_a_change_of_it(platform: Platfor
     accepted = platform.call("POST", f"/ingestions/{copy}/accept")
     platform.deploy(copy, accepted["job"]["newest_version"]["number"])
     has([1, "tea", 6, None], [3, "rice", 2, None], [4, "cake", None, 30], columns="id, name, price, size")
+
+
+def test_files_are_merged_while_the_copy_goes_on(platform: Platform, copy: str) -> None:
+    [table] = [one["id"] for one in platform.call("GET", "/lake") if one["name"] == "lake_items"]
+    count = "SELECT COUNT(*), MAX(price) FROM lake_items"
+    for price in (10, 20):
+        mysql(f"UPDATE items SET price = {price}")
+        wait_for(f"the price {price}", lambda price=price: platform.rows(count) == [[2, price]])
+    for action in ("merge", "expire", "clean"):
+        platform.call("POST", f"/lake/{table}/runs", {"action": action})
+
+        def last(action: str = action) -> dict | None:
+            [run, *_] = platform.call("GET", f"/lake/{table}/runs")
+            assert run["action"] == action
+            return run if run["ended_at"] else None
+
+        run = wait_for(f"the end of {action}", last)
+        assert run["status"] == "succeeded", run["note"]
+        if action == "merge":
+            assert run["before"]["files"] > run["after"]["files"] >= 1
+        if action == "expire":
+            assert run["after"]["versions"] >= run["before"]["versions"] > 1, "all versions are too young to go"
+    mysql("UPDATE items SET price = 30")
+    wait_for("a change after all that", lambda: platform.rows(count) == [[2, 30]])

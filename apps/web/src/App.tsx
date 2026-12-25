@@ -17,6 +17,7 @@ import { ConnectionsPage } from "./pages/connections/ConnectionsPage";
 import { FunctionsPage } from "./pages/functions/FunctionsPage";
 import { IngestionForm } from "./pages/ingestion/IngestionForm";
 import { IngestionPage } from "./pages/ingestion/IngestionPage";
+import { LakePage } from "./pages/lake/LakePage";
 import { JobPage } from "./pages/jobs/JobPage";
 import { JobsPage } from "./pages/jobs/JobsPage";
 import { TableFormPage } from "./pages/tables/TableFormPage";
@@ -71,6 +72,7 @@ function Shell() {
               <Route path="/functions/:name" element={<FunctionFormPage />} />
               <Route path="/connections" element={<ConnectionsPage />} />
               <Route path="/operations" element={<OperationsPage />} />
+              <Route path="/lake" element={<LakePage />} />
               <Route path="/reviews" element={<ReviewsPage />} />
               <Route path="/audit" element={<AuditPage />} />
               <Route path="/people" element={<PeoplePage />} />

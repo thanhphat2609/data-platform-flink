@@ -16,4 +16,6 @@ heartbeat.interval: 5 s
 heartbeat.timeout: 20 s
 
 taskmanager.memory.managed.fraction: 0.3
+# Iceberg keeps threads for deleting files from one job to the next. With this check on, they fail in the next job.
+classloader.check-leaked-classloader: false
 env.java.opts.sql-gateway: -Xmx512m

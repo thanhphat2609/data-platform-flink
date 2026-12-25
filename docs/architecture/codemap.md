@@ -42,6 +42,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/app/api/cluster.py` | Workers and free slots of each cluster |
 | `apps/api/app/api/connections.py` | Connections to databases, and what is in them |
 | `apps/api/app/api/ingestions.py` | Copies into the lake: make, list, accept what changed |
+| `apps/api/app/api/lake.py` | The files of each table of the lake, and work on them |
 | `apps/api/app/api/batch_jobs.py` | Batch jobs: make, change, pause, start, check |
 | `apps/api/app/api/batch_runs.py` | One run: look, cancel, go on, log |
 | `apps/api/app/api/people.py` | People, roles, new passwords |
@@ -54,6 +55,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/app/db/operations.py` | Audit log, alerts, samples of jobs, unused state |
 | `apps/api/app/db/functions.py` | Python functions and their versions |
 | `apps/api/app/db/ingestion.py` | Copies, and how their source was |
+| `apps/api/app/db/lake.py` | Sizes of the tables of the lake, and the work on them |
 | `apps/api/app/db/session.py` | The connection and the migrations |
 | `apps/api/app/flink/gateway.py` | Client of the SQL Gateway: sessions, statements, results page by page |
 | `apps/api/app/flink/errors.py` | Finds the useful sentence, the line and the column in Flink's errors |
@@ -98,6 +100,12 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/app/ingestion/messages.py` | How the newest messages of a topic look |
 | `apps/api/app/ingestion/changes.py` | What is different, and the SQL of the next version |
 | `apps/api/app/ingestion/watcher.py` | Compares sources all the time; pauses copies and tells their team |
+| `apps/api/app/maintenance/numbers.py` | How the files of a table are doing, from the catalog |
+| `apps/api/app/maintenance/plan.py` | Decides what a table needs, and when it pays off |
+| `apps/api/app/maintenance/planner.py` | Measures all tables, all the time, and asks for work |
+| `apps/api/app/maintenance/keeper.py` | Does the work, one piece at a time, as short jobs |
+| `apps/api/app/maintenance/outcome.py` | Reads from the log whether it went well |
+| `apps/api/app/maintenance/store.py` | Finds and saves sizes and work |
 | `apps/api/app/batch/status.py` | The words for how runs and tasks are doing |
 | `apps/api/app/batch/schedule.py` | Next times, periods, past days |
 | `apps/api/app/batch/tasks.py` | Checks the graph; puts the period into the SQL |
@@ -114,6 +122,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/migrations/versions/0004_operations.py` | Roles, teams, reviews, audit log, alerts, samples |
 | `apps/api/migrations/versions/0005_python.py` | Functions; Python in jobs; the cluster of a deployment |
 | `apps/api/migrations/versions/0006_lake.py` | Tables of the lake, copies, and a place for the catalog |
+| `apps/api/migrations/versions/0007_maintenance.py` | Sizes of the tables of the lake, and the work on them |
 | `apps/api/tests/conftest.py` | The server with a real Postgres and a stand-in for Flink |
 | `apps/api/tests/fake_gateway.py` | The stand-in for the SQL Gateway |
 | `apps/api/tests/fake_cluster.py` | The stand-in for the JobManager |
@@ -139,6 +148,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/tests/test_python.py` | Functions and their versions, jobs in Python, moving between clusters |
 | `apps/api/tests/test_lake.py` | Types, tables, what the catalog is told |
 | `apps/api/tests/test_ingestion.py` | Copies, sources that change |
+| `apps/api/tests/test_maintenance.py` | When files need work, and what becomes of it |
 
 ## The runner
 
@@ -150,6 +160,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/runner/launch.py` | That process: reads the question, writes the answer |
 | `apps/runner/user_code.py` | Loads the Python of users, tries functions, finds the line of a mistake |
 | `apps/runner/flink.py` | With PyFlink: checks functions, plans, checks and starts jobs |
+| `apps/runner/lake.py` | Merges and deletes files of the lake, as a short job |
 | `apps/runner/tests/test_runner.py` | Right values, mistakes, code that never ends |
 
 ## The web app
@@ -175,7 +186,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/src/api.ts` | The only file that calls the API |
 | `apps/web/src/types.ts` | What the API sends and takes |
 | `apps/web/src/types.operations.ts` | The same, for those who look after the platform |
-| `apps/web/src/types.lake.ts` | The same, for ingestion |
+| `apps/web/src/types.lake.ts` | The same, for ingestion and the lake |
 | `apps/web/src/auth.tsx` | Who is signed in, and what they may do |
 | `apps/web/src/theme.ts` | Light or dark |
 | `apps/web/src/format.ts` | Dates, times and values in words |
@@ -229,6 +240,9 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/src/pages/ingestion/IngestionPage.tsx` | The list of copies |
 | `apps/web/src/pages/ingestion/IngestionForm.tsx` | The form to make one |
 | `apps/web/src/pages/ingestion/ChangesDialog.tsx` | What changed in a source, and what becomes of it |
+| `apps/web/src/pages/lake/LakePage.tsx` | The tables of the lake and their files |
+| `apps/web/src/pages/lake/FilesDialog.tsx` | One table: what was done, and doing it now |
+| `apps/web/src/pages/lake/work.ts` | The three kinds of work, in words |
 | `apps/web/src/pages/worksheets/WorksheetsPage.tsx` | Puts the parts of the worksheet page together |
 | `apps/web/src/pages/worksheets/TableTree.tsx` | Tables and columns at the left |
 | `apps/web/src/pages/worksheets/SheetTabs.tsx` | Tabs: new, rename, delete |
@@ -288,6 +302,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/e2e/screenshots.spec.ts` | Takes the pictures of the docs |
 | `apps/web/e2e/connections.spec.ts` | Connect a database and query it |
 | `apps/web/e2e/ingestion.spec.ts` | Copy a table into the lake; a source that changed |
+| `apps/web/e2e/lake.spec.ts` | The files of a table are merged and cleaned |
 | `apps/web/e2e/batch.spec.ts` | A batch job that fails, is repaired, and has a follower |
 | `apps/web/e2e/operations.spec.ts` | Roles and reviews with three people; operations; channels |
 
@@ -329,7 +344,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `tests/cluster/test_live_sql.py` | A live query reads Kafka and does not use the jobs cluster |
 | `tests/cluster/test_backup.py` | A lost table comes back from a backup |
 | `tests/cluster/test_recovery.py` | A job survives a killed worker and a killed JobManager |
-| `tests/cluster/test_ingestion.py` | A copy follows MySQL, is paused when a column goes, and goes on |
+| `tests/cluster/test_ingestion.py` | A copy follows MySQL, is paused when a column goes, and goes on; its files are merged meanwhile |
 | `tests/cluster/test_scaling.py` | A third worker joins by itself |
 
 ## Scripts

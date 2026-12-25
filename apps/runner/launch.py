@@ -1,4 +1,4 @@
-"""One piece of work with the Python of a user: launch.py <question.json> <answer.json>
+"""One piece of work with PyFlink: launch.py <question.json> <answer.json>
 
 The question says what to do ("action"), and has the code. The answer has the result, or a "problem".
 """
@@ -9,6 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import flink
+import lake
 import user_code
 
 ACTIONS: dict[str, Callable[[dict], dict]] = {
@@ -17,6 +18,7 @@ ACTIONS: dict[str, Callable[[dict], dict]] = {
     "plan": flink.plan,
     "check": flink.check,
     "submit": flink.submit,
+    "maintain": lake.maintain,
 }
 
 

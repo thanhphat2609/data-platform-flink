@@ -17,7 +17,7 @@ RESULTS = "JobResults"  # no table can have this name: they have small letters o
 
 def check_function(asked: dict) -> dict:
     """Does Flink take this function, with its types?"""
-    t_env = _environment({}, start=False)
+    t_env = environment({}, start=False)
     name = asked["name"]
     if name in t_env.list_functions():
         raise user_code.Wrong(f"Flink has a function {name} already. Take another name")
@@ -76,7 +76,7 @@ def _insert(t_env: StreamTableEnvironment, asked: dict) -> str:
     return f"INSERT INTO `{asked['output']}`{columns} SELECT * FROM {RESULTS}"
 
 
-def _environment(settings: dict[str, str], start: bool) -> StreamTableEnvironment:
+def environment(settings: dict[str, str], start: bool) -> StreamTableEnvironment:
     """Without `start` there is no cluster behind it, so user code cannot start anything while it is only checked."""
     java = get_gateway().jvm
     configuration = java.org.apache.flink.configuration.GlobalConfiguration.loadConfiguration()
@@ -91,7 +91,7 @@ def _environment(settings: dict[str, str], start: bool) -> StreamTableEnvironmen
 
 def _ready(asked: dict, start: bool) -> StreamTableEnvironment:
     """With the tables and the functions."""
-    t_env = _environment(asked["settings"], start)
+    t_env = environment(asked["settings"], start)
     for table in asked["tables"]:
         t_env.execute_sql(table)
     for name, code in asked["functions"].items():
