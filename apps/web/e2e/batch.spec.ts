@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addOrders, addShop, editor, openWorksheet, rows, run } from "./helpers";
+import { addOrders, addShop, openWorksheet, rows, run, write } from "./helpers";
 
 const PER_TIER = `SELECT {{ day }}, c.tier, COUNT(*), SUM(o.amount)
 FROM orders o JOIN customers c ON c.customer_id = o.customer_id
@@ -33,12 +33,12 @@ test("a job with two tasks fails, is repaired, and another job runs after it", a
     await page.getByLabel("Try again (times)").fill("0");
     await page.getByLabel("Task name").fill("per_tier");
     await page.getByLabel("Write the results to").selectOption("tier_daily");
-    await editor(page).fill(PER_TIER);
+    await write(page, PER_TIER);
     await button(page, "Add a task").click();
     await page.getByLabel("Task name").fill("total");
     await expect(page.getByRole("checkbox", { name: "per_tier" })).toBeChecked();
     await page.getByLabel("Write the results to").selectOption("tier_daily");
-    await editor(page).fill(BROKEN);
+    await write(page, BROKEN);
     await button(page, "Save").click();
     await expect(page.getByRole("heading", { name: "Orders per tier" })).toBeVisible();
     await button(page, "Pause").click(); // so that only this test starts it
@@ -61,7 +61,7 @@ test("a job with two tasks fails, is repaired, and another job runs after it", a
     await page.getByLabel("Starts").selectOption("after");
     await page.getByLabel("Job before it").selectOption({ label: "Orders per tier" });
     await page.getByLabel("Write the results to").selectOption("tier_daily");
-    await editor(page).fill("SELECT * FROM tier_daily");
+    await write(page, "SELECT * FROM tier_daily");
     await button(page, "Save").click();
     await expect(page.getByText("After Orders per tier")).toBeVisible();
   });
@@ -71,7 +71,7 @@ test("a job with two tasks fails, is repaired, and another job runs after it", a
     await page.getByRole("link", { name: "Orders per tier" }).click();
     await page.getByRole("link", { name: "Edit" }).click();
     await page.getByRole("group", { name: "Tasks" }).getByRole("button", { name: /total/ }).click();
-    await editor(page).fill(TOTAL);
+    await write(page, TOTAL);
     await button(page, "Save").click();
     await expect(page.getByText("2 by")).toBeVisible();
     await runNow(page);

@@ -28,6 +28,7 @@ export function JobFacts({ job }: { job: Job }) {
       <Fact name="Writes to">
         <code>{version?.output}</code>
       </Fact>
+      <Fact name="Cluster">{deployment.cluster}</Fact>
       <Fact name="Parallelism">{version?.parallelism}</Fact>
       <Fact name="Last saved state" title={deployment.state_at ? exact(deployment.state_at) : undefined}>
         {deployment.state_at ? ago(deployment.state_at) : "none yet"}

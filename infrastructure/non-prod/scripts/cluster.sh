@@ -47,10 +47,18 @@ together() {
   for pid in "${pids[@]}"; do wait "$pid"; done
 }
 
+# Quiet when it works. When it fails, once more with every line, to see why.
+build() { docker build -q "$@" || docker build --progress=plain "$@"; }
+
+build_flink() {
+  build -t data-platform-flink:dev flink
+  build -t data-platform-flink-runner:dev --build-arg FLINK_IMAGE=data-platform-flink:dev ../apps/runner
+}
+
 up() {
-  together "docker build -q -t data-platform-flink:dev flink" \
-    "docker build -q -t data-platform-flink-api:dev ../apps/api" \
-    "docker build -q -t data-platform-flink-web:dev ../apps/web"
+  together build_flink \
+    "build -t data-platform-flink-api:dev ../apps/api" \
+    "build -t data-platform-flink-web:dev ../apps/web"
   docker network inspect "$NETWORK" >/dev/null 2>&1 || docker network create "$NETWORK" >/dev/null
   together "services up -d --wait storage" "master up -d --wait zookeeper"
   services run --rm storage-bucket

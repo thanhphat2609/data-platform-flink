@@ -1,4 +1,4 @@
-"""Writes down how each running job is doing, for the charts."""
+"""Writes down how each running job of a cluster is doing, for the charts."""
 
 import asyncio
 from datetime import timedelta
@@ -19,14 +19,15 @@ _REFRESH_SECONDS = 3
 
 
 class Sampler:
-    def __init__(self, cluster: JobManager, sessions: sessionmaker[Session]) -> None:
+    def __init__(self, name: str, cluster: JobManager, sessions: sessionmaker[Session]) -> None:
+        self._name = name  # "jobs" or "python"
         self._cluster = cluster
         self._sessions = sessions
 
     async def look(self) -> None:
         with self._sessions() as db:
-            running = select(Deployment).where(Deployment.status == RUNNING, Deployment.flink_job_id.is_not(None))
-            deployments = list(db.scalars(running))
+            here = select(Deployment).where(Deployment.cluster == self._name, Deployment.status == RUNNING)
+            deployments = list(db.scalars(here.where(Deployment.flink_job_id.is_not(None))))
             if deployments:
                 # Flink gets new numbers only when somebody asks, and answers with the old ones meanwhile. So ask twice.
                 await self._measure(deployments[0])

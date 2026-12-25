@@ -18,6 +18,7 @@ import "./styles/jobs.css";
 import "./styles/batch.css";
 import "./styles/charts.css";
 import "./styles/operations.css";
+import "./styles/functions.css";
 
 initTheme();
 

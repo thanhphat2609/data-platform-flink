@@ -50,6 +50,23 @@ services:
         high-availability.storageDir: ${STATE_URI}/jobs/ha
         ${STORAGE_PROPERTIES}
 
+  # The Python of users runs in processes beside Java, so this container gets more memory than Flink is told about.
+  taskmanager-python:
+    <<: *taskmanager
+    cpus: ${TASKMANAGER_CPUS}
+    mem_limit: ${PYTHON_TASKMANAGER_LIMIT}
+    environment:
+      FLINK_PROPERTIES: |
+        taskmanager.memory.process.size: ${TASKMANAGER_MEMORY}
+        taskmanager.numberOfTaskSlots: ${SLOTS_PYTHON}
+        taskmanager.host: ${WORKER_HOST}
+        taskmanager.rpc.port: 6331
+        taskmanager.data.port: 6332
+        high-availability.zookeeper.quorum: ${MASTER_HOST}:2181
+        high-availability.cluster-id: /python
+        high-availability.storageDir: ${STATE_URI}/python/ha
+        ${STORAGE_PROPERTIES}
+
 networks:
   platform:
     name: ${PLATFORM_NETWORK}

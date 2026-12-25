@@ -20,12 +20,18 @@ def jobs() -> Cluster:
     return Cluster("http://127.0.0.1:8082", "http://127.0.0.1:8084")
 
 
+@pytest.fixture(scope="session")
+def python() -> Cluster:
+    """It has no SQL Gateway."""
+    return Cluster("http://127.0.0.1:8085", "")
+
+
 @pytest.fixture(autouse=True)
-def two_workers(live: Cluster, jobs: Cluster) -> Iterator[None]:
+def two_workers(live: Cluster, jobs: Cluster, python: Cluster) -> Iterator[None]:
     """Every test starts with workers 1 and 2, whatever the test before it broke."""
     start_worker(1)
     start_worker(2)
-    for cluster in (live, jobs):
+    for cluster in (live, jobs, python):
         wait_for("two workers", lambda c=cluster: c.overview()["taskmanagers"] == 2)
     yield
 

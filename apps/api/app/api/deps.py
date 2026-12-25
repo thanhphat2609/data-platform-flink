@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from ..db.functions import Function
 from ..db.models import BatchJob, Job, StreamTable, User
 from ..services import Services
 from ..users import sessions
@@ -57,6 +58,6 @@ Editor = Annotated[User, Depends(_editor)]
 Admin = Annotated[User, Depends(_admin)]
 
 
-def must_be_theirs(me: User, thing: StreamTable | Job | BatchJob) -> None:
+def must_be_theirs(me: User, thing: StreamTable | Job | BatchJob | Function) -> None:
     if not may_change(me, thing.team):
         raise HTTPException(403, f"{thing.name} belongs to the team {thing.team}. Only its people can change it")

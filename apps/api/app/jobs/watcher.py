@@ -1,4 +1,4 @@
-"""Looks at the jobs cluster all the time, and writes down how each job is doing."""
+"""Looks at a cluster all the time, and writes down how each of its jobs is doing. Each cluster has its own watcher."""
 
 from datetime import datetime, timedelta
 
@@ -22,8 +22,14 @@ _ENDS = {
 
 class Watcher:
     def __init__(
-        self, cluster: JobManager, sessions: sessionmaker[Session], deployer: Deployer, patience_seconds: float
+        self,
+        name: str,
+        cluster: JobManager,
+        sessions: sessionmaker[Session],
+        deployer: Deployer,
+        patience_seconds: float,
     ) -> None:
+        self._name = name  # "jobs" or "python"
         self._cluster = cluster
         self._sessions = sessions
         self._deployer = deployer
@@ -34,7 +40,7 @@ class Watcher:
     async def look(self) -> None:
         found = await self._cluster.jobs()
         with self._sessions() as db:
-            for deployment in store.active(db):
+            for deployment in store.active(db, self._name):
                 # The deployer writes about the job that it is working on.
                 if not self._deployer.is_busy(deployment.job_id):
                     await self._compare(deployment, found)

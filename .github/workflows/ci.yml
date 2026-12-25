@@ -37,11 +37,19 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - run: make test-api
 
+  runner:
+    # The code that runs the Python of users, with the packages of the image.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: make test-runner
+
   cluster:
     # The real thing: the web app in a browser, a master, two workers and Kafka. Then lose a worker, restart a
     # JobManager, add a worker.
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5

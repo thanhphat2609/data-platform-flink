@@ -13,5 +13,5 @@ Tables, live queries and the first jobs are SQL, through the SQL Gateway. PyFlin
 ## Consequences
 
 - One simple way in for most work.
-- Until milestone 5, logic that SQL cannot say well has no home here.
+- How Python was built in milestone 5: [decision 0007](0007-python-on-its-own-cluster.md).
 - The gateway forgets a user's tables when the session ends. The platform must save them and load them again (milestone 1).

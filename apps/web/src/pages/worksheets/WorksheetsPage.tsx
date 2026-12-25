@@ -3,7 +3,7 @@ import { SquareTerminal } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { api, type ReadFrom } from "../../api";
-import { SqlEditor } from "../../components/SqlEditor";
+import { CodeEditor } from "../../components/CodeEditor";
 import { Empty, ErrorBanner, Loading } from "../../components/states";
 import { useLoad } from "../../components/ui";
 import { Results } from "./Results";
@@ -26,7 +26,10 @@ export function WorksheetsPage() {
   const [from, setFrom] = useState<ReadFrom>("earliest");
   const [selected, setSelected] = useState(false);
   const names = useMemo(
-    () => Object.fromEntries((tables.data ?? []).map((t) => [t.name, t.columns.map((column) => column.name)])),
+    () => ({
+      tables: Object.fromEntries((tables.data ?? []).map((t) => [t.name, t.columns.map((column) => column.name)])),
+      functions: [], // they run in jobs only
+    }),
     [tables.data],
   );
 
@@ -81,7 +84,7 @@ export function WorksheetsPage() {
               onDelete={() => remove(current.id)}
             />
             <div className="worksheets__editor" onKeyUp={readSelection} onMouseUp={readSelection}>
-              <SqlEditor
+              <CodeEditor
                 key={current.id}
                 label={`SQL of ${current.name}`}
                 initial={current.sql}

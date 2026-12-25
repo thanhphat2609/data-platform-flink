@@ -1,4 +1,4 @@
-"""A stand-in for the JobManager of the jobs cluster. Jobs that the fake gateway starts show up here."""
+"""A stand-in for a JobManager. Jobs that the fake gateway, or the fake runner, starts show up here."""
 
 import json
 import time
@@ -8,6 +8,7 @@ from uuid import uuid4
 import httpx
 
 from .fake_gateway import FakeGateway
+from .fake_runner import FakeRunner
 
 TRACE = "org.apache.flink.runtime.JobException: Recovery is suppressed\nCaused by: java.lang.RuntimeException: {}"
 
@@ -32,7 +33,7 @@ class FakeJob:
 
 @dataclass
 class FakeCluster:
-    gateway: FakeGateway
+    starter: FakeGateway | FakeRunner
     slots: int = 4
     broken: dict[str, str] = field(default_factory=dict)  # text in an INSERT → the error its job gets
     refuse_savepoint: str = ""
@@ -42,7 +43,7 @@ class FakeCluster:
     deleted_states: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        self.gateway.on_insert = self._start
+        self.starter.on_insert = self._start
 
     def client(self) -> httpx.AsyncClient:
         return httpx.AsyncClient(base_url="http://jobmanager", transport=httpx.MockTransport(self._answer))

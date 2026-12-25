@@ -12,6 +12,7 @@ from app.main import app
 
 from .fake_cluster import FakeCluster
 from .fake_gateway import FakeGateway
+from .fake_runner import FakeRunner
 
 DATABASE = os.environ["DPF_TEST_DATABASE_URL"]  # scripts/test-api.sh sets it
 ADMIN = {"email": "admin@example.com", "password": "a-long-password"}
@@ -34,6 +35,8 @@ def settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
         "LIVE_JOBMANAGER": "http://127.0.0.1:1",
         "JOBS_GATEWAY": "http://127.0.0.1:1",
         "JOBS_JOBMANAGER": "http://127.0.0.1:1",
+        "PYTHON_JOBMANAGER": "http://127.0.0.1:1",
+        "PYTHON_RUNNER": "http://127.0.0.1:1",
         "WATCH_EVERY_SECONDS": "0.05",
         "SAMPLE_EVERY_SECONDS": "0.05",
         "CLEAN_UP_EVERY_SECONDS": "0.05",
@@ -57,12 +60,25 @@ def cluster(gateway: FakeGateway) -> FakeCluster:
 
 
 @pytest.fixture
-def anonymous(settings: Settings, gateway: FakeGateway, cluster: FakeCluster) -> Iterator[TestClient]:
+def runner() -> FakeRunner:
+    return FakeRunner()
+
+
+@pytest.fixture
+def python_cluster(runner: FakeRunner) -> FakeCluster:
+    return FakeCluster(runner)
+
+
+@pytest.fixture
+def anonymous(
+    settings: Settings, gateway: FakeGateway, cluster: FakeCluster, runner: FakeRunner, python_cluster: FakeCluster
+) -> Iterator[TestClient]:
     """The real server with a real database, and a stand-in for Flink."""
     with TestClient(app, headers={"X-Requested-With": "test"}) as client:
         services = app.state.services
         services.live._http = services.jobs._http = gateway.client()
         services.jobs_cluster._http = cluster.client()
+        services.runner._http, services.python_cluster._http = runner.client(), python_cluster.client()
         yield client
     # The server has stopped: while it runs, its loops use the same tables.
     engine = make_engine(DATABASE)

@@ -7,6 +7,8 @@ const PAGES = [
   "/history",
   "/jobs/new",
   "/batch/new",
+  "/functions",
+  "/functions/new",
   "/connections",
   "/operations",
   "/reviews",

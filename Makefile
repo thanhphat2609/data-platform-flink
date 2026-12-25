@@ -1,7 +1,7 @@
 CLUSTER := infrastructure/non-prod/scripts/cluster.sh
 RUFF := uvx ruff@0.17.6
 
-.PHONY: help up down status worker sql test test-api test-web screenshots lint format
+.PHONY: help up down status worker sql test test-api test-runner test-web screenshots lint format
 
 help: ## Show this list
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 14
@@ -26,6 +26,10 @@ test: ## Test the running local cluster (kills and restarts parts of it)
 
 test-api: ## Test the API (starts a Postgres container for it)
 	scripts/test-api.sh
+
+test-runner: ## Test the runner, with the Python packages of the Flink image
+	uv run --no-project --python 3.12 --with-requirements infrastructure/flink/requirements.txt --with pytest \
+	  pytest -p no:cacheprovider apps/runner/tests
 
 test-web: ## Test the web app in a browser, on the running platform (deletes its tables and worksheets)
 	cd apps/web && npm ci --no-audit --no-fund && npx playwright install chromium && npm run e2e

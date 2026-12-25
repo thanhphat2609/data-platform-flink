@@ -23,7 +23,16 @@ export async function openWorksheet(page: Page, name: string, sql: string) {
   await expect(editor(page)).toBeVisible();
 }
 
-export const editor = (page: Page) => page.getByRole("textbox", { name: /^SQL of/ });
+export const editor = (page: Page) => page.getByRole("textbox", { name: /^(SQL|Python) of/ });
+
+/** Replace the text of the editor. Again if names of tables arrived just then: they reset what is selected. */
+export async function write(page: Page, text: string) {
+  await expect(async () => {
+    await editor(page).fill(text);
+    await expect(editor(page)).toHaveText(text, { useInnerText: true, timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+}
+
 export const rows = (page: Page) => page.getByRole("region", { name: "Rows" }).locator("tbody tr");
 export const run = (page: Page) => page.getByRole("button", { name: "Run", exact: true });
 export const stop = (page: Page) => page.getByRole("button", { name: "Stop", exact: true });

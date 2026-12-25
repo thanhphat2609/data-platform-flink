@@ -8,8 +8,11 @@ from .connections.secrets import Secrets
 from .db.session import make_engine, session_factory
 from .flink.gateway import Gateway
 from .flink.jobmanager import JobManager
+from .flink.runner import Runner
 from .jobs.cleanup import Cleanup
 from .jobs.deployer import Deployer
+from .jobs.engines import Engines, PythonEngine, SqlEngine
+from .jobs.statements import JOBS, PYTHON
 from .jobs.watcher import Watcher
 from .loop import Loop
 from .operations.alerts import Alerts
@@ -29,25 +32,30 @@ class Services:
         self.live_cluster = JobManager(settings.live_jobmanager)
         self.jobs = Gateway(settings.jobs_gateway)
         self.jobs_cluster = JobManager(settings.jobs_jobmanager)
+        self.runner = Runner(settings.python_runner)
+        self.python_cluster = JobManager(settings.python_jobmanager)
+        self.engines = Engines(SqlEngine(self.jobs, self.jobs_cluster), PythonEngine(self.runner, self.python_cluster))
         self.topics = Topics(settings.kafka_bootstrap)
         self.secrets = Secrets(settings.secret_key)
         self.ddl = Ddl(settings.kafka_bootstrap, self.secrets)
         self.queries = QueryRunner(self.live, self.sessions, settings)
-        self.deployer = Deployer(self.jobs, self.jobs_cluster, self.ddl, self.sessions, settings)
+        self.deployer = Deployer(self.engines, self.ddl, self.sessions, settings)
         patience = settings.alert_after_restarting_seconds
-        self.watcher = Watcher(self.jobs_cluster, self.sessions, self.deployer, patience)
-        self.batch = BatchRunner(self.jobs, self.jobs_cluster, self.ddl, self.sessions, settings)
+        self.batch = BatchRunner(self.engines, self.ddl, self.sessions, settings)
         self.alerts = Alerts(self.sessions, self.secrets, settings.public_url)
         self.attempts = Attempts()
-        sampler = Sampler(self.jobs_cluster, self.sessions)
         cleanup = Cleanup(self.jobs_cluster, self.sessions, settings.states_to_keep)
         self._loops = [
-            Loop(self.watcher.look, settings.watch_every_seconds),
             Loop(self.batch.look, settings.watch_every_seconds),
             Loop(self.alerts.send_new, settings.watch_every_seconds),
-            Loop(sampler.look, settings.sample_every_seconds),
             Loop(cleanup.look, settings.clean_up_every_seconds),
         ]
+        self.watchers: dict[str, Watcher] = {}
+        for name, cluster in ((JOBS, self.jobs_cluster), (PYTHON, self.python_cluster)):
+            self.watchers[name] = Watcher(name, cluster, self.sessions, self.deployer, patience)
+            sampler = Sampler(name, cluster, self.sessions)
+            self._loops.append(Loop(self.watchers[name].look, settings.watch_every_seconds))
+            self._loops.append(Loop(sampler.look, settings.sample_every_seconds))
 
     def start(self) -> None:
         for loop in self._loops:
@@ -59,6 +67,6 @@ class Services:
         await self.deployer.close()
         await self.queries.close()
         await self.alerts.close()
-        for client in (self.live, self.live_cluster, self.jobs, self.jobs_cluster):
+        for client in (self.live, self.live_cluster, self.jobs, self.jobs_cluster, self.runner, self.python_cluster):
             await client.close()
         self.engine.dispose()

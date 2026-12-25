@@ -4,36 +4,24 @@ from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db.models import QueryRecord, StreamTable
 from ..flink.errors import FlinkError
 from ..flink.statements import NotAllowed, one_select, words
+from ..functions.store import called_by
 from ..queries.runner import Query, TooMany
 from ..tables.ddl import ReadFrom
+from .code import Check, Problem, Sql, checked
 from .deps import Db, Me, Platform
 
 router = APIRouter(prefix="/queries", tags=["queries"])
 
 
-class Sql(BaseModel):
-    sql: str = Field(max_length=100_000)
-
-
 class Run(Sql):
     read_from: ReadFrom = "earliest"
-
-
-class Problem(BaseModel):
-    message: str
-    line: int | None = None
-    column: int | None = None
-
-
-class Check(BaseModel):
-    problem: Problem | None
 
 
 class QueryOut(BaseModel):
@@ -64,24 +52,13 @@ class HistoryItem(BaseModel):
 @router.post("/check")
 async def check(body: Sql, _: Me, db: Db, platform: Platform) -> Check:
     """Ask Flink to plan the query without running it."""
-    try:
-        sql = one_select(body.sql)
-        async with platform.live.session() as session:
-            for statement in _tables(db, sql, "latest", platform):
-                await session.run(statement)
-            await session.run(f"EXPLAIN\n{sql}")
-    except NotAllowed as error:
-        return Check(problem=Problem(message=str(error)))
-    except FlinkError as error:
-        line = error.line - 1 if error.line else None  # the line of EXPLAIN is ours
-        return Check(problem=Problem(message=error.message, line=line, column=error.column))
-    return Check(problem=None)
+    return await checked(_explain(body.sql, db, platform))
 
 
 @router.post("", status_code=201)
 async def run(body: Run, me: Me, db: Db, platform: Platform) -> QueryOut:
     try:
-        sql = one_select(body.sql)
+        sql = _live_select(body.sql, db)
         return _out(platform.queries.start(me.id, sql, _tables(db, sql, body.read_from, platform)))
     except NotAllowed as error:
         raise HTTPException(422, str(error)) from error
@@ -107,6 +84,26 @@ async def stop(query_id: str, me: Me, platform: Platform) -> QueryOut:
     query = _find(platform, me.id, query_id)
     await platform.queries.stop(query)
     return _out(query)
+
+
+async def _explain(written: str, db: Session, platform: Platform) -> None:
+    sql = _live_select(written, db)
+    try:
+        async with platform.live.session() as session:
+            for statement in _tables(db, sql, "latest", platform):
+                await session.run(statement)
+            await session.run(f"EXPLAIN\n{sql}")
+    except FlinkError as error:
+        error.line = error.line - 1 if error.line else None  # the line of EXPLAIN is ours
+        raise
+
+
+def _live_select(written: str, db: Session) -> str:
+    sql = one_select(written)
+    if functions := called_by(db, sql):
+        name = min(functions)
+        raise NotAllowed(f"{name} is a Python function. It runs in jobs, not in a worksheet: save this query as a job")
+    return sql
 
 
 def _find(platform: Platform, user_id: str, query_id: str) -> Query:

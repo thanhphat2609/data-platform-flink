@@ -1,9 +1,9 @@
-import type { EditorView } from "@codemirror/view";
 import { Plus, Trash2 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import { api, type Task } from "../../api";
-import { SqlEditor } from "../../components/SqlEditor";
+import { CodeEditor } from "../../components/CodeEditor";
 import { Field, useLoad } from "../../components/ui";
+import { useNames } from "../functions/useNames";
 import { OutputSelect } from "../jobs/OutputSelect";
 import { TaskGraph } from "./TaskGraph";
 
@@ -16,14 +16,10 @@ interface Props {
 /** The graph of the tasks, and below it the chosen one to edit. */
 export function TasksEditor({ tasks, zone, onChange }: Props) {
   const tables = useLoad(api.tables);
-  const editor = useRef<EditorView | null>(null);
   const [at, setAt] = useState(0);
   const [round, setRound] = useState(0); // another task in the editor: the editor starts again
   const task = tasks[at];
-  const names = useMemo(
-    () => Object.fromEntries((tables.data ?? []).map((t) => [t.name, t.columns.map((column) => column.name)])),
-    [tables.data],
-  );
+  const names = useNames(tables.data);
   const open = (index: number) => {
     setAt(index);
     setRound((now) => now + 1);
@@ -125,16 +121,14 @@ export function TasksEditor({ tasks, zone, onChange }: Props) {
           </div>
         </fieldset>
       )}
-      <div className="job-form__sql">
-        <SqlEditor
+      <div className="job-form__code">
+        <CodeEditor
           key={round}
           label="SQL of the task"
           initial={task.sql}
           names={names}
           onChange={(sql) => set({ sql })}
-          onRun={() => undefined}
           check={check}
-          view={editor}
         />
       </div>
       <p className="muted small">

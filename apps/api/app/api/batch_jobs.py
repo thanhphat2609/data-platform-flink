@@ -16,11 +16,13 @@ from ..db.base import utcnow
 from ..db.models import BatchJob, User
 from ..flink.errors import FlinkError
 from ..flink.statements import NotAllowed, one_select
+from ..functions.store import called_by
 from ..jobs.plan import Plan, check, plan
+from ..jobs.statements import Query
 from ..operations.audit import record
+from .code import Check, Sql, checked
 from .deps import Db, Editor, Me, Platform, must_be_theirs
-from .jobs import Sql, SqlAndOutput, may_write_to
-from .queries import Check, Problem
+from .jobs import may_write_to
 
 router = APIRouter(prefix="/batch-jobs", tags=["batch jobs"])
 
@@ -63,10 +65,14 @@ class BatchJobInput(BaseModel):
         return self
 
 
+class SavedTask(Task):
+    functions: dict[str, int]  # the version of each Python function that it calls
+
+
 class VersionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     number: int
-    tasks: list[Task]
+    tasks: list[SavedTask]
     review: str
     reviewed_by: str | None
     review_note: str
@@ -121,8 +127,8 @@ class SqlOfTask(Sql):
     time_zone: str = "UTC"
 
 
-class CheckTask(SqlAndOutput):
-    time_zone: str = "UTC"
+class CheckTask(SqlOfTask):
+    output: str
 
 
 @router.get("")
@@ -150,21 +156,17 @@ def show_next_times(cron: str, time_zone: str, _: Me) -> list[datetime]:
 async def plan_task(body: SqlOfTask, _: Editor, db: Db, platform: Platform) -> Plan:
     """The columns of a query, to make a table for its results."""
     try:
-        return await plan(platform.jobs, platform.ddl, db, _filled(body.sql, body.time_zone), batch=True)
-    except (NotAllowed, WrongTasks) as error:
+        return await plan(platform.engines, platform.ddl, db, _query(db, body.sql, body.time_zone), batch=True)
+    except NotAllowed as error:
         raise HTTPException(422, str(error)) from error
 
 
 @router.post("/check")
 async def check_task(body: CheckTask, _: Editor, db: Db, platform: Platform) -> Check:
-    try:
-        sql = _filled(body.sql, body.time_zone)
-        await check(platform.jobs, platform.ddl, db, sql, body.output, batch=True)
-    except (NotAllowed, WrongTasks) as error:
-        return Check(problem=Problem(message=str(error)))
-    except FlinkError as error:
-        return Check(problem=Problem(message=error.message, line=error.line, column=error.column))
-    return Check(problem=None)
+    async def work() -> None:
+        await check(platform.engines, platform.ddl, db, _query(db, body.sql, body.time_zone), body.output, batch=True)
+
+    return await checked(work())
 
 
 @router.post("", status_code=201)
@@ -218,23 +220,25 @@ async def _fill_in(db: Session, job: BatchJob, body: BatchJobInput, me: User, pl
     if db.scalar(select(BatchJob).where(BatchJob.name == body.name, BatchJob.id != (job.id or ""))):
         raise HTTPException(409, f"There is already a batch job {body.name}")
     _no_circle(db, job, body.after_id)
+    tasks = []
     for task in body.tasks:
         may_write_to(db, me, task.output)
         try:
-            sql = _filled(task.sql, body.time_zone)
-            await check(platform.jobs, platform.ddl, db, sql, task.output, batch=True)
+            query = _query(db, task.sql, body.time_zone)
+            await check(platform.engines, platform.ddl, db, query, task.output, batch=True)
         except WrongTasks as error:
             raise HTTPException(422, f"Task {task.name}: {error}") from error
         except FlinkError as error:
             if not error.from_statement:
                 raise
             raise HTTPException(422, f"Task {task.name}: {error.message}") from error
+        tasks.append({**task.model_dump(), "functions": query.functions})
     for field, value in body.model_dump(exclude={"tasks"}).items():
         setattr(job, field, value)
     store.plan_next(job)
     db.add(job)
     db.flush()
-    new_version = store.save_tasks(db, job, [task.model_dump() for task in body.tasks], me, platform.settings)
+    new_version = store.save_tasks(db, job, tasks, me, platform.settings)
     record(db, me, "saved", f"batch job {job.name}", "a new version" if new_version else "")
     db.commit()
 
@@ -246,12 +250,13 @@ def _no_circle(db: Session, job: BatchJob, after_id: str | None) -> None:
         after_id = find_batch_job(db, after_id).after_id
 
 
-def _filled(sql: str, time_zone: str) -> str:
-    """The SQL as it would run now."""
+def _query(db: Session, sql: str, time_zone: str) -> Query:
+    """The task as it would run now."""
     try:
-        return one_select(fill(sql, *last_period(None, time_zone, utcnow()), time_zone))
+        filled = one_select(fill(sql, *last_period(None, time_zone, utcnow()), time_zone))
     except (WrongSchedule, ValueError, OSError) as error:
         raise WrongTasks(str(error)) from error
+    return Query(filled, functions=called_by(db, filled))
 
 
 def find_batch_job(db: Session, job_id: str) -> BatchJob:

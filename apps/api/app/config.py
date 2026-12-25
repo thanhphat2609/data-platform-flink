@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     jobs_gateway: str
     jobs_jobmanager: str
 
+    # The Python cluster: its JobManager, and the runner that starts jobs on it.
+    python_jobmanager: str
+    python_runner: str
+
     # The first admin, created when there are no users yet.
     admin_email: str = ""
     admin_password: str = ""

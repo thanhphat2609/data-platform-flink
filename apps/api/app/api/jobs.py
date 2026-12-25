@@ -3,36 +3,30 @@
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db.models import Deployment, Job, JobVersion, StreamTable, User
-from ..flink.errors import FlinkError
-from ..flink.statements import NotAllowed, one_select
+from ..flink.statements import NotAllowed
 from ..jobs import store
 from ..jobs.cleanup import forget_job
 from ..jobs.plan import Plan, check, plan
 from ..jobs.reviews import first_review
+from ..jobs.statements import Query
 from ..jobs.status import ACTIVE
 from ..operations.audit import record
+from .code import Check, Code, ValidCode, checked
 from .deps import Db, Editor, Me, Platform, must_be_theirs
-from .queries import Check, Problem
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 
-class VersionInput(BaseModel):
-    sql: str = Field(max_length=100_000)
+class VersionInput(ValidCode):
     output: str
     parallelism: int = Field(1, ge=1, le=128)
     forget_after_days: int = Field(0, ge=0, le=3650)
     note: str = Field("", max_length=500)
-
-    @field_validator("sql")
-    @classmethod
-    def _sql(cls, value: str) -> str:
-        return one_select(value)
 
 
 class JobInput(VersionInput):
@@ -43,6 +37,7 @@ class JobInput(VersionInput):
 class VersionOut(VersionInput):
     model_config = ConfigDict(from_attributes=True)
     number: int
+    functions: dict[str, int]  # the version of each Python function that it calls
     review: str
     reviewed_by: str | None
     review_note: str
@@ -54,6 +49,7 @@ class DeploymentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
     version: int
+    cluster: str
     status: str
     note: str
     started_from: str
@@ -82,11 +78,7 @@ class JobOut(JobLine):
     busy: bool  # something is being done with it
 
 
-class Sql(BaseModel):
-    sql: str = Field(max_length=100_000)
-
-
-class SqlAndOutput(Sql):
+class CodeAndOutput(Code):
     output: str
 
 
@@ -100,33 +92,31 @@ def list_jobs(_: Me, db: Db) -> list[JobLine]:
 async def create(body: JobInput, me: Editor, db: Db, platform: Platform) -> JobOut:
     if db.scalar(select(Job).where(Job.name == body.name)):
         raise HTTPException(409, f"There is already a job {body.name}")
-    await _must_work(body, me, db, platform)
+    query = await _must_work(body, me, db, platform)
     job = Job(name=body.name, description=body.description, team=me.team, created_by=me.email)
     db.add(job)
     db.flush()
-    _add_version(db, job, body, me, platform)
+    _add_version(db, job, body, query, me, platform)
     return job_out(db, job, platform)
 
 
 @router.post("/plan")
-async def plan_query(body: Sql, _: Editor, db: Db, platform: Platform) -> Plan:
+async def plan_query(body: Code, _: Editor, db: Db, platform: Platform) -> Plan:
     """The columns of a query, to make a table for its results."""
     try:
-        return await plan(platform.jobs, platform.ddl, db, one_select(body.sql))
+        return await plan(platform.engines, platform.ddl, db, body.query(db))
     except NotAllowed as error:
         raise HTTPException(422, str(error)) from error
 
 
 @router.post("/check")
-async def check_job(body: SqlAndOutput, _: Editor, db: Db, platform: Platform) -> Check:
+async def check_job(body: CodeAndOutput, _: Editor, db: Db, platform: Platform) -> Check:
     """Does the query run, and do its columns fit the table it writes to?"""
-    try:
-        await check(platform.jobs, platform.ddl, db, one_select(body.sql), body.output)
-    except NotAllowed as error:
-        return Check(problem=Problem(message=str(error)))
-    except FlinkError as error:
-        return Check(problem=Problem(message=error.message, line=error.line, column=error.column))
-    return Check(problem=None)
+
+    async def work() -> None:
+        await check(platform.engines, platform.ddl, db, body.query(db), body.output)
+
+    return await checked(work())
 
 
 @router.get("/{job_id}")
@@ -138,8 +128,8 @@ def read(job_id: str, _: Me, db: Db, platform: Platform) -> JobOut:
 async def add_version(job_id: str, body: VersionInput, me: Editor, db: Db, platform: Platform) -> JobOut:
     job = find_job(db, job_id)
     must_be_theirs(me, job)
-    await _must_work(body, me, db, platform)
-    _add_version(db, job, body, me, platform)
+    query = await _must_work(body, me, db, platform)
+    _add_version(db, job, body, query, me, platform)
     return job_out(db, job, platform)
 
 
@@ -184,10 +174,12 @@ def _line(job: Job, version: JobVersion, deployment: Deployment | None) -> JobLi
     )
 
 
-async def _must_work(body: VersionInput, me: User, db: Session, platform: Platform) -> None:
+async def _must_work(body: VersionInput, me: User, db: Session, platform: Platform) -> Query:
     """A version that Flink refuses is not saved. FlinkError becomes the answer 422."""
     may_write_to(db, me, body.output)
-    await check(platform.jobs, platform.ddl, db, body.sql, body.output)
+    query = body.query(db)
+    await check(platform.engines, platform.ddl, db, query, body.output)
+    return query
 
 
 def may_write_to(db: Session, me: User, output: str) -> None:
@@ -196,8 +188,8 @@ def may_write_to(db: Session, me: User, output: str) -> None:
         must_be_theirs(me, table)
 
 
-def _add_version(db: Session, job: Job, body: VersionInput, me: User, platform: Platform) -> None:
-    fields = body.model_dump(include=set(VersionInput.model_fields))
+def _add_version(db: Session, job: Job, body: VersionInput, query: Query, me: User, platform: Platform) -> None:
+    fields = {**body.model_dump(include=set(VersionInput.model_fields)), "functions": query.functions}
     version = store.add_version(db, job, created_by=me.email, **fields, **first_review(me, platform.settings))
     record(db, me, "saved", f"job {job.name}", ": ".join(filter(None, [f"version {version.number}", version.note])))
     db.commit()

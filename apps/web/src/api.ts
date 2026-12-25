@@ -76,9 +76,18 @@ export const api = {
   deployJob: (id: string, deploy: T.DeployInput) => call<T.Job>("POST", `/jobs/${id}/deploy`, deploy),
   stopJob: (id: string) => call<T.Job>("POST", `/jobs/${id}/stop`),
   jobLog: (id: string) => call<{ lines: string[] }>("GET", `/jobs/${id}/log`),
-  planJob: (sql: string) => call<T.Plan>("POST", "/jobs/plan", { sql }),
-  checkJob: (sql: string, output: string) =>
-    call<{ problem: T.Problem | null }>("POST", "/jobs/check", { sql, output }),
+  planJob: ({ sql, python }: T.Code) => call<T.Plan>("POST", "/jobs/plan", { sql, python }),
+  checkJob: ({ sql, python }: T.Code, output: string) =>
+    call<{ problem: T.Problem | null }>("POST", "/jobs/check", { sql, python, output }),
+
+  functions: () => call<T.FunctionLine[]>("GET", "/functions"),
+  function: (name: string) => call<T.PythonFunction>("GET", `/functions/${name}`),
+  createFunction: (made: T.FunctionInput & { name: string }) => call<T.PythonFunction>("POST", "/functions", made),
+  changeFunction: (name: string, change: T.FunctionInput) =>
+    call<T.PythonFunction>("PUT", `/functions/${name}`, change),
+  deleteFunction: (name: string) => call<void>("DELETE", `/functions/${name}`),
+  tryFunction: (name: string, code: string, rows: unknown[][]) =>
+    call<T.Tried>("POST", "/functions/try", { name, code, rows }),
 
   connections: () => call<T.Connection[]>("GET", "/connections"),
   createConnection: (connection: T.ConnectionInput & { password: string }) =>
@@ -112,6 +121,7 @@ export const api = {
 
   liveCluster: () => call<O.Cluster>("GET", "/cluster/live"),
   jobsCluster: () => call<O.Cluster>("GET", "/cluster/jobs"),
+  pythonCluster: () => call<O.Cluster>("GET", "/cluster/python"),
   samples: (job: string, hours: number) => call<O.Sample[]>("GET", `/jobs/${job}/samples?hours=${hours}`),
   trouble: () => call<O.Trouble[]>("GET", "/trouble"),
   alerts: () => call<O.Alert[]>("GET", "/alerts"),

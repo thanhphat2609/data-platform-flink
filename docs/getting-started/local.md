@@ -1,6 +1,6 @@
 # Run it on your computer
 
-You need **Docker** with Compose, `make`, and about 8 GB of free memory. Windows: use WSL. No Docker? Open the repository in a Codespace with 4 cores.
+You need **Docker** with Compose, `make`, and about 12 GB of free memory. Windows: use WSL. No Docker? Open the repository in a Codespace with 4 cores.
 
 ```bash
 make up
@@ -48,7 +48,7 @@ make test
 
 You need [uv](https://docs.astral.sh/uv/) for this.
 
-The other tests: `make test-api` for the API, and `make test-web` for the web app in a browser. **`make test-web` deletes the tables and worksheets of the local platform first.**
+The other tests: `make test-api` for the API, `make test-runner` for the runner, and `make test-web` for the web app in a browser. **`make test-web` deletes the tables and worksheets of the local platform first.**
 
 ## Stop
 
@@ -62,6 +62,6 @@ This deletes the local data too.
 
 | You see | Do |
 |---|---|
-| `port is already allocated` | Another program uses a port from 8080 to 8084. Stop it |
+| `port is already allocated` | Another program uses a port from 8080 to 8085. Stop it |
 | A container restarts again and again | `make status`, then `docker logs <name>`. Often there is not enough memory |
 | A query shows no rows | The worksheet shows how many slots are free. Every running query uses one. Stop one, or add a worker |

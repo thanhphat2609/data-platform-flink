@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addOrders, editor, openWorksheet, rows, run, stop } from "./helpers";
+import { addOrders, editor, openWorksheet, rows, run, stop, write } from "./helpers";
 
 const PER_CITY = "SELECT city, COUNT(*) AS orders\nFROM orders\nGROUP BY city";
 
@@ -54,7 +54,7 @@ test("only a SELECT runs", async ({ page }) => {
 
 test("a worksheet saves by itself, and can be renamed and deleted", async ({ page }) => {
   await openWorksheet(page, "Draft", "");
-  await editor(page).fill("SELECT 1");
+  await write(page, "SELECT 1");
   await expect(page.getByText("Saved")).toBeVisible();
   await page.getByRole("button", { name: "Rename Draft" }).click();
   await page.getByLabel("Name of the worksheet").fill("Final");

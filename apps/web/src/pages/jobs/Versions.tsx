@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import type { Job } from "../../api";
 import { ReviewState } from "../../components/ReviewState";
 import { ago, exact } from "../../format";
@@ -9,10 +10,11 @@ interface Props {
   onDeploy?: (version: number) => void;
 }
 
-/** Every version with its SQL. The open one is the newest at first. */
+/** Every version with its code. The open one is the newest at first. */
 export function Versions({ job, active, onDeploy }: Props) {
   const [open, setOpen] = useState(job.newest_version.number);
   const version = job.versions.find(({ number }) => number === open) ?? job.newest_version;
+  const functions = Object.entries(version.functions);
   const running = active ? job.deployment!.version : null;
   return (
     <div className="versions">
@@ -33,11 +35,18 @@ export function Versions({ job, active, onDeploy }: Props) {
           </li>
         ))}
       </ul>
-      <div className="versions__sql">
+      <div className="versions__code">
         <div className="versions__bar">
           <span className="muted small">
             Writes to <code>{version.output}</code>, parallelism {version.parallelism},{" "}
             {version.forget_after_days ? `forgets keys after ${version.forget_after_days} days` : "forgets nothing"}
+            {functions.length > 0 && ". Calls "}
+            {functions.map(([name, number], index) => (
+              <span key={name}>
+                {index > 0 && ", "}
+                <Link to={`/functions/${name}`}>{name}</Link> (version {number})
+              </span>
+            ))}
           </span>
           {onDeploy && version.review === "approved" && version.number !== running && (
             <button
@@ -50,7 +59,7 @@ export function Versions({ job, active, onDeploy }: Props) {
             </button>
           )}
         </div>
-        <pre>{version.sql}</pre>
+        <pre>{version.python || version.sql}</pre>
       </div>
     </div>
   );

@@ -3,11 +3,11 @@
 A self-service platform for Apache Flink: explore with live SQL, then turn a working query into a streaming or batch
 job. It runs on Docker, on one master machine and as many workers as needed.
 
-**Now:** milestones 0 to 4 are built. Next is milestone 5, PyFlink.
+**Now:** milestones 0 to 5 are built. Next is milestone 6, the Iceberg catalog and ingestion.
 
 ## Principles
 
-1. **SQL first.** Most users only need SQL. PyFlink comes later, for what SQL cannot say well.
+1. **SQL first.** Most users only need SQL. Python is for what SQL cannot say well.
 2. **Worksheets to explore, jobs to run.** No notebooks: a streaming query never ends, so cells do not fit.
 3. **Streaming and batch are different job types.** A streaming job starts, stops and upgrades. A batch job has a
    schedule.
@@ -24,7 +24,7 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 | **2** (built) | **Streaming SQL jobs.** Save as job, deploy, savepoints, logs | A job survives losing a worker, and a bad upgrade rolls back |
 | **3** (built) | **Batch SQL jobs.** Schedules, a graph of tasks, retries; read MySQL and SQL Server directly | A daily job runs after the job it depends on |
 | **4** (built) | **Users and operations.** Roles, approvals, audit log, alerts, metrics | Each person can do only what their role allows |
-| 5 | **PyFlink.** Python functions in SQL, then full jobs, on a cluster of their own | A `.py` job deploys and upgrades like a SQL job |
+| **5** (built) | **PyFlink.** Python functions in SQL, then full jobs, on a cluster of their own | A `.py` job deploys and upgrades like a SQL job |
 | 6 | **Iceberg catalog and ingestion.** One central catalog; Kafka and database changes into tables | A new table is set up in minutes; a breaking schema change pauses safely |
 | 7 | **Iceberg maintenance.** Compaction, snapshot expiry, orphan files | Files are merged only when needed, without stopping ingestion |
 | 8 | **Safer releases.** Shadow testing, scaling advice | A new version is tested beside the old one |
@@ -81,10 +81,21 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 - [x] Old saved state is deleted
 - [x] Daily backups of the platform's database, and a test that restores one
 
+### 5. PyFlink
+
+- [x] Python functions with versions: write, try with some values, save; mistakes show with their line
+- [x] Functions in the SQL of streaming jobs and batch tasks; a version of a job keeps the versions of its functions
+- [x] Whole streaming jobs in Python, with the same versions, reviews, deploys and going back as SQL
+- [x] A cluster of its own for them, and a runner that checks and starts them
+- [x] One image with pinned libraries
+
 The other checklists are written when their milestone starts.
 
 ## Known limits
 
+- Python can read what its container can, such as the key of the storage. It is for people you trust, with reviews on.
+- Python functions cannot be called in worksheets, and batch tasks cannot be whole Python programs.
+- Functions for pandas and functions that sum up many rows work in jobs, but not under **Try it**.
 - Checkpoints that Flink leaves behind after a crash are not deleted by the platform.
 - Sign-in is with a password only: no single sign-on, and no mail to reset a password.
 - Backups are on the master's own disk until `BACKUP_DIR` points to shared storage.

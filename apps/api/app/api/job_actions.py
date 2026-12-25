@@ -10,7 +10,7 @@ from ..jobs import store
 from ..jobs.deployer import Busy
 from ..jobs.logs import lines_of
 from ..jobs.reviews import why_not
-from ..jobs.statements import Start
+from ..jobs.statements import Start, query_of
 from ..jobs.status import ACTIVE, STOPPING
 from ..operations.audit import record
 from ..tables.ddl import ReadFrom
@@ -54,7 +54,13 @@ async def deploy(job_id: str, body: Deploy, me: Editor, db: Db, platform: Platfo
     if old and not old.flink_job_id:
         raise HTTPException(409, "The job is still starting")
     start, words = _start(body, past, old)
-    new = Deployment(job_id=job_id, version=body.version, started_from=words, started_by=me.email)
+    new = Deployment(
+        job_id=job_id,
+        version=body.version,
+        cluster=query_of(version).cluster,
+        started_from=words,
+        started_by=me.email,
+    )
     db.add(new)
     record(db, me, "deployed", f"job {job.name}", f"version {body.version}, from {words}")
     db.commit()
@@ -85,8 +91,9 @@ async def stop(job_id: str, me: Editor, db: Db, platform: Platform) -> JobOut:
 async def log(job_id: str, _: Me, db: Db, platform: Platform) -> Log:
     """The newest lines of the newest deployment."""
     past = store.deployments(db, job_id, 1)
-    flink_job_id = past[0].flink_job_id if past else None
-    return Log(lines=await lines_of(platform.jobs_cluster, flink_job_id) if flink_job_id else [])
+    if not past or not past[0].flink_job_id:
+        return Log(lines=[])
+    return Log(lines=await lines_of(platform.engines.of(past[0].cluster).cluster, past[0].flink_job_id))
 
 
 def _start(body: Deploy, past: list[Deployment], old: Deployment | None) -> tuple[Start, str]:

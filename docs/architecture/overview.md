@@ -11,20 +11,25 @@ flowchart LR
     api --- db[(Postgres<br/>people, tables, jobs, runs)] --> backup[Daily backup]
     api --> gl[SQL Gateway<br/>live] --> jl[JobManager<br/>live]
     api --> gj[SQL Gateway<br/>jobs] --> jj[JobManager<br/>jobs]
+    api --> rp[Runner<br/>python] --> jp[JobManager<br/>python]
     zk[(ZooKeeper<br/>who leads, which jobs run)]
     jl --- zk
     jj --- zk
+    jp --- zk
   end
   subgraph w1[Worker 1]
     tl1[TaskManager live]
     tj1[TaskManager jobs]
+    tp1[TaskManager python]
   end
   subgraph w2[Worker 2, 3, ...]
     tl2[TaskManager live]
     tj2[TaskManager jobs]
+    tp2[TaskManager python]
   end
   jl --> tl1 & tl2
   jj --> tj1 & tj2
+  jp --> tp1 & tp2
   kafka[(Kafka)] <--> w1 & w2
   sql[(MySQL, SQL Server)] <--> w1 & w2
   w1 & w2 --> state[(Shared storage<br/>checkpoints, savepoints)]
@@ -42,22 +47,27 @@ The browser talks to the web app only. The API is the one part that talks to Fli
 
 A user never writes `CREATE TABLE`. The API writes it from the saved table, so nobody can point a table at another server or see its settings.
 
-## Two clusters
+## Three clusters
 
-Each machine runs parts of two separate Flink clusters:
+Each machine runs parts of three separate Flink clusters:
 
 | Cluster | For | Saves state |
 |---|---|---|
 | **live** | short queries, while a person looks at the rows | no |
 | **jobs** | streaming and batch jobs | every 30 seconds |
+| **python** | jobs with Python in them | every 30 seconds |
 
-A heavy live query cannot take the slots or the memory of a job. The two share the machine's CPU; each TaskManager has a limit. Why: [decision 0002](../adr/0002-separate-live-and-jobs-clusters.md).
+A heavy live query cannot take the slots or the memory of a job. They share the machine's CPU; each TaskManager has a limit. Why: [decision 0002](../adr/0002-separate-live-and-jobs-clusters.md) and [decision 0007](../adr/0007-python-on-its-own-cluster.md).
 
 The live cluster does not save state on purpose. When a cluster does, Flink shows rows only after each save, so a query would seem to hang.
 
 ## How a batch job runs
 
 The API looks every few seconds at the runs that are not over. It starts each task whose earlier tasks have succeeded, asks Flink how the running ones are doing, and tries failed ones again. What it knows is in Postgres only, so after a restart it goes on where it was.
+
+## How Python runs
+
+The cluster **python** has no SQL Gateway. The API sends the code to the *runner*, a container that starts a new process with PyFlink for each piece of work, for at most a minute. That process checks the code, or starts the job. A job takes the code of its functions with it to the workers, where Python runs in processes beside Flink. More: [the guide](../guides/python.md#for-the-data-team).
 
 ## How a job is deployed
 
@@ -70,7 +80,7 @@ flowchart LR
 
 *Healthy* means: every task runs, nothing has failed, and the job has saved its state once. The last one also proves that it can write its results. If the state of the old version cannot be saved, nothing is changed and it runs on.
 
-The API looks at the jobs cluster every 5 seconds and writes down how each job is doing. The name of a job in Flink holds the id of its deployment, so the API finds its jobs again after a restart.
+The API looks at both clusters with jobs every 5 seconds and writes down how each job is doing. The name of a job in Flink holds the id of its deployment, so the API finds its jobs again after a restart.
 
 ## Who may do what
 

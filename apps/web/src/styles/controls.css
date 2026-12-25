@@ -89,7 +89,8 @@ a.btn {
   color: var(--color-muted-foreground);
 }
 input,
-select {
+select,
+textarea {
   /* One height for boxes and the buttons beside them, so that a row ends on one line. */
   height: var(--control-height);
   min-width: 0;
@@ -114,7 +115,11 @@ input:is([type="checkbox"], [type="radio"]) {
   margin: 0;
   accent-color: var(--color-primary);
 }
-input.mono {
+textarea {
+  height: auto;
+  resize: vertical;
+}
+:is(input, textarea).mono {
   font-family: var(--font-mono), monospace;
 }
 .small {
