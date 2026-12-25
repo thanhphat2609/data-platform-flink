@@ -205,6 +205,7 @@ export interface Task {
   output: string;
   depends_on: string[];
   parallelism: number;
+  replace: boolean; // the results take the place of all rows of the table
 }
 export interface BatchJobInput {
   name: string;

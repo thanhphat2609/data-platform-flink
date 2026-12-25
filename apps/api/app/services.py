@@ -9,8 +9,6 @@ from .db.session import make_engine, session_factory
 from .flink.gateway import Gateway
 from .flink.jobmanager import JobManager
 from .flink.runner import Runner
-from .ingestion.sources import Sources
-from .ingestion.watcher import SourceWatcher
 from .jobs.cleanup import Cleanup
 from .jobs.deployer import Deployer
 from .jobs.engines import Engines, PythonEngine, SqlEngine
@@ -56,8 +54,6 @@ class Services:
         self.tester = Tester(self.engines, self.ddl, self.topics, self.sessions, settings)
         self.alerts = Alerts(self.sessions, self.secrets, settings.public_url)
         self.attempts = Attempts()
-        self.sources = Sources(self.live, self.topics, self.secrets)
-        source_watcher = SourceWatcher(self.sources, self.sessions, self.deployer)
         planner = Planner(self.catalog, self.sessions, settings)
         keeper = Keeper(self.runner, self.python_cluster, self.catalog, lake, self.sessions, settings)
         cleanup = Cleanup(self.jobs_cluster, self.sessions, settings.states_to_keep)
@@ -66,7 +62,6 @@ class Services:
             Loop(self.alerts.send_new, settings.watch_every_seconds),
             Loop(self.tester.look, settings.watch_every_seconds),
             Loop(cleanup.look, settings.clean_up_every_seconds),
-            Loop(source_watcher.look, settings.check_sources_every_seconds),
             Loop(planner.look, settings.look_after_lake_every_seconds),
             Loop(keeper.look, settings.watch_every_seconds),
         ]

@@ -110,7 +110,8 @@ def _as_text(db: Session, version: JobVersion | BatchVersion) -> str:
     parts = []
     for task in version.tasks:
         after = f", after {', '.join(task['depends_on'])}" if task["depends_on"] else ""
-        head = f"-- {task['name']}: writes to {task['output']}, parallelism {task['parallelism']}{after}"
+        writes = "replaces all rows of" if task.get("replace") else "writes to"
+        head = f"-- {task['name']}: {writes} {task['output']}, parallelism {task['parallelism']}{after}"
         parts.append("\n".join([head, task["sql"], *_functions(db, task["functions"])]))
     return "\n\n".join(parts)
 

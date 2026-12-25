@@ -22,7 +22,7 @@ Use it like any other table: in worksheets, streaming jobs and [batch jobs](batc
 
 ## Follow every change
 
-Set **In streaming jobs** to **Follow every change of its rows**. Then a streaming job, and an [ingestion](ingestion.md), reads all rows of a table and after that every new, changed and deleted one. It reads the change log of the database, so it adds little load. The table needs a primary key.
+Set **In streaming jobs** to **Follow every change of its rows**. Then a streaming job reads all rows of a table and after that every new, changed and deleted one. It reads the change log of the database, so it adds little load. The table needs a primary key.
 
 | Database | What it needs |
 |---|---|

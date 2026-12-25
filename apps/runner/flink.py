@@ -73,7 +73,10 @@ def _insert(t_env: StreamTableEnvironment, asked: dict) -> str:
     """Into the columns that the table had when the job was saved, if they are known."""
     t_env.create_temporary_view(RESULTS, _result(t_env, asked))
     columns = f" ({', '.join(f'`{name}`' for name in asked['output_columns'])})" if asked["output_columns"] else ""
-    return f"INSERT INTO `{asked['output']}`{columns} SELECT * FROM {RESULTS}"
+    where = f"INTO `{asked['output']}`"
+    if asked["replace"]:  # as in the API: jobs/engines.py
+        where = f"OVERWRITE `{asked['output']}` /*+ OPTIONS('upsert-enabled'='false') */"
+    return f"INSERT {where}{columns} SELECT * FROM {RESULTS}"
 
 
 def environment(settings: dict[str, str], start: bool) -> StreamTableEnvironment:

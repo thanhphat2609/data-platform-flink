@@ -77,12 +77,6 @@ class FakeCatalog:
         if method == "DELETE":
             del self.tables[name]
             return httpx.Response(204)
-        if method == "POST":
-            if body["requirements"][0]["current-schema-id"] != found["current-schema-id"]:
-                return _refuse(409, "Somebody else was faster")
-            schema = body["updates"][0]["schema"]
-            found["schemas"].append(schema)
-            found["current-schema-id"] = schema["schema-id"]
         return httpx.Response(200, json={"metadata": found})
 
 

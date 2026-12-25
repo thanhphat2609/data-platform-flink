@@ -77,7 +77,7 @@ docker start flink-master-api-1 flink-master-catalog-1
 
 Jobs run on meanwhile. The API finds them again when it starts.
 
-**Tables of the lake go back to the time of the backup too.** Rows that were written after it are gone from them. Start their [ingestions](ingestion.md) again without state, so that everything is copied anew. This works with a backup of the last 48 hours only: [older files of the lake are deleted](ingestion.md#its-files-are-looked-after).
+**Tables of the lake go back to the time of the backup too.** Rows that were written after it are gone from them. Start the jobs that fill them again without state, so that everything is copied anew. This works with a backup of the last 48 hours only: [older files of the lake are deleted](lake.md#its-files-are-looked-after).
 
 ## Settings of the API
 

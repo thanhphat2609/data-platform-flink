@@ -1,5 +1,5 @@
-"""What the platform remembers: people, tables, worksheets, jobs. For the rest, see functions.py, ingestion.py and
-operations.py."""
+"""What the platform remembers: people, tables, worksheets, jobs. For the rest, see functions.py, lake.py,
+operations.py and trials.py."""
 
 from datetime import datetime
 from typing import Any

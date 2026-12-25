@@ -73,7 +73,7 @@ export function RunPage() {
       <h2>{task.name}</h2>
       <p className="muted">
         {now.note && <strong className="task-note">{now.note}</strong>}
-        Writes to <code>{task.output}</code>
+        {task.replace ? "Replaces all rows of" : "Writes to"} <code>{task.output}</code>
         {now.attempt > 0 && `, attempt ${now.attempt}`}
         {now.started_at && `, ${now.status === "running" ? "since" : "took"} ${duration(now.started_at, now.ended_at)}`}
       </p>

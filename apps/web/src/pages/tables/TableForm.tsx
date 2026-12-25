@@ -19,7 +19,7 @@ export function TableForm({ table, readOnly }: { table?: StreamTable; readOnly?:
   const navigate = useNavigate();
   const [form, setForm] = useState<TableInput>(table ?? NEW_TABLE);
   const [source, setSource] = useState<"topic" | "database">(table?.connection_id ? "database" : "topic");
-  const lake = Boolean(table?.lake); // made by a job or an ingestion: here only its description can be changed
+  const lake = Boolean(table?.lake); // made for the results of a job: here only its description can be changed
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const set = (change: Partial<TableInput>) => setForm((now) => ({ ...now, ...change }));

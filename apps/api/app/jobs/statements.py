@@ -46,6 +46,7 @@ class Script:
     output: str
     # The columns that the table had when the query was saved. It may have got more since then.
     output_columns: list[str] = field(default_factory=list)
+    replace: bool = False  # the results take the place of all rows of the table. Only a batch job can do this
 
 
 def query_of(version: JobVersion) -> Query:

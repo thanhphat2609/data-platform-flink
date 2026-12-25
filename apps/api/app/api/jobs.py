@@ -131,7 +131,7 @@ def read(job_id: str, _: Me, db: Db, platform: Platform) -> JobOut:
 async def add_version(job_id: str, body: VersionInput, me: Editor, db: Db, platform: Platform) -> JobOut:
     job = find_job(db, job_id)
     must_be_theirs(me, job)
-    query = await must_work(body, me, db, platform)
+    query = await must_work(body, me, db, platform, job.id)
     save_version(db, job, body, query, me, platform)
     return job_out(db, job, platform)
 
@@ -179,18 +179,27 @@ def job_line(job: Job, version: JobVersion, deployment: Deployment | None) -> Jo
     )
 
 
-async def must_work(body: VersionInput, me: User, db: Session, platform: Platform) -> Query:
+async def must_work(body: VersionInput, me: User, db: Session, platform: Platform, job_id: str | None = None) -> Query:
     """A version that Flink refuses is not saved. FlinkError becomes the answer 422."""
-    may_write_to(db, me, body.output)
+    may_write_to(db, me, body.output, job_id)
     query = body.query(db)
     await check(platform.engines, platform.ddl, db, query, body.output)
     return query
 
 
-def may_write_to(db: Session, me: User, output: str) -> None:
+def may_write_to(db: Session, me: User, output: str, job_id: str | None, replace: bool = False) -> None:
+    """`job_id` is None for a new job. `replace`: it replaces all rows, so nothing else may fill this table."""
     table = db.scalar(select(StreamTable).where(StreamTable.name == output))
-    if table:  # Flink's check says so when there is none
-        must_be_theirs(me, table)
+    if table is None:
+        return  # Flink's check says so
+    must_be_theirs(me, table)
+    if replace and not table.lake:
+        raise HTTPException(422, f"{output} is not in the lake. Only a table of the lake can be replaced as a whole")
+    for other in store.other_writers(db, output, job_id):
+        if replace or other.replace:
+            who = "This job" if replace else f"The job {other.job}"
+            also = f"but the job {other.job} writes to it, too" if replace else "so it would delete these rows"
+            raise HTTPException(409, f"{who} replaces the whole table {output}, {also}. Choose another table")
 
 
 def save_version(db: Session, job: Job, body: VersionInput, query: Query, me: User, platform: Platform) -> None:

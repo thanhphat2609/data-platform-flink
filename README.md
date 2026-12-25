@@ -23,7 +23,7 @@ Open http://localhost:8080 and sign in with `admin@example.com` and `local-only-
 SELECT city, COUNT(*) AS orders, SUM(amount) AS amount FROM orders GROUP BY city
 ```
 
-More: [run it on your computer](docs/getting-started/local.md), [live SQL](docs/guides/live-sql.md), [streaming jobs](docs/guides/streaming-jobs.md), [batch jobs](docs/guides/batch-jobs.md), [the lake and ingestion](docs/guides/ingestion.md), [Python](docs/guides/python.md), [people and reviews](docs/guides/teams.md), [operations](docs/guides/operations.md).
+More: [run it on your computer](docs/getting-started/local.md), [live SQL](docs/guides/live-sql.md), [streaming jobs](docs/guides/streaming-jobs.md), [batch jobs](docs/guides/batch-jobs.md), [the lake](docs/guides/lake.md), [Python](docs/guides/python.md), [people and reviews](docs/guides/teams.md), [operations](docs/guides/operations.md).
 
 ## How it fits together
 
@@ -100,11 +100,11 @@ A batch job runs its tasks in order, by a schedule or after another job.
   <img alt="A run of a batch job: a graph of four tasks that succeeded, and the SQL and log of one of them" src="docs/images/batch-run-light.png">
 </picture>
 
-Copy a topic or a table of a database into the lake without SQL. When its source changes so that the copy would be wrong, it is paused and you choose how it goes on. The files of the lake are merged and cleaned by themselves.
+Keep results, and copies of topics and database tables, in the lake: open Iceberg tables in shared storage. Their files are merged and cleaned by themselves.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/ingestion-dark.png">
-  <img alt="The list of copies: one is running, and another is paused because its source has changed" src="docs/images/ingestion-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/lake-dark.png">
+  <img alt="The files of a table in the lake: three kinds of work, and what was done" src="docs/images/lake-light.png">
 </picture>
 
 Where SQL is not enough, write a Python function, try it, and call it in any job.

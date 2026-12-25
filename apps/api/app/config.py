@@ -31,7 +31,6 @@ class Settings(BaseSettings):
     lake_location: str  # such as s3://bucket/tables
     lake_storage: dict[str, Any]  # how the catalog reaches it: the "storageConfigInfo" of Apache Polaris
     lake_files: dict[str, str]  # how Flink reaches it: the options of Iceberg
-    check_sources_every_seconds: float = 60  # has a table changed that is copied into the lake?
 
     # Looking after the files of the lake.
     look_after_lake_every_seconds: float = 300

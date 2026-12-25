@@ -67,4 +67,5 @@ def script(
         python="",
         functions=functions,
         output=wanted["output"],
+        replace=wanted.get("replace", False),  # tasks from before this choice do not have it
     )

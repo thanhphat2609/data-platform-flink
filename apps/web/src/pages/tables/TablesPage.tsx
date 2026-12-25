@@ -27,8 +27,7 @@ export function TablesPage() {
     <>
       <PageHeader title="Tables">{data && data.length > 0 && add}</PageHeader>
       <p className="lead">
-        Everything that SQL can read: Kafka topics, tables of databases, and tables of the lake, which jobs and
-        ingestions fill.
+        Everything that SQL can read: Kafka topics, tables of databases, and tables of the lake, which jobs fill.
       </p>
       <ErrorBanner error={error} onRetry={() => void reload()} />
       {!data && !error && <Loading what="tables" />}

@@ -6,8 +6,6 @@ from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from ..ingestion.changes import COPIED_AT
-
 _EXAMPLES = 20
 
 Row = dict[str, Any]
@@ -55,8 +53,8 @@ def alone(new: Results) -> Difference:
 
 
 def compare(old: Results, new: Results) -> Difference:
-    """Only by the columns that both have. The time of copying is always another one."""
-    both = [name for name in new.columns if name in old.columns and name != COPIED_AT]
+    """Only by the columns that both have."""
+    both = [name for name in new.columns if name in old.columns]
     difference = Difference(
         rows=0,
         new_columns=[name for name in new.columns if name not in old.columns],

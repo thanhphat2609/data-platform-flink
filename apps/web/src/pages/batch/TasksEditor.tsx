@@ -20,6 +20,7 @@ export function TasksEditor({ tasks, zone, onChange }: Props) {
   const [round, setRound] = useState(0); // another task in the editor: the editor starts again
   const task = tasks[at];
   const names = useNames(tables.data);
+  const lake = tables.data?.some((table) => table.lake && table.name === task.output);
   const open = (index: number) => {
     setAt(index);
     setRound((now) => now + 1);
@@ -40,7 +41,8 @@ export function TasksEditor({ tasks, zone, onChange }: Props) {
   const add = () => {
     let number = tasks.length + 1;
     while (tasks.some(({ name }) => name === `task_${number}`)) number += 1;
-    onChange([...tasks, { name: `task_${number}`, sql: "", output: "", depends_on: [task.name], parallelism: 1 }]);
+    const empty = { sql: "", output: "", parallelism: 1, replace: false };
+    onChange([...tasks, { ...empty, name: `task_${number}`, depends_on: [task.name] }]);
     open(tasks.length);
   };
 
@@ -81,10 +83,24 @@ export function TasksEditor({ tasks, zone, onChange }: Props) {
         </Field>
         <OutputSelect
           value={task.output}
-          onChange={(output) => set({ output })}
+          onChange={(output) => set({ output, replace: false })}
           tables={tables}
           plan={() => api.planTask(task.sql, zone)}
         />
+        {lake && (
+          <Field
+            label="Rows that are there already"
+            hint="Replace them for a full copy: rows that are gone go here, too"
+          >
+            <select
+              value={task.replace ? "replace" : "add"}
+              onChange={(event) => set({ replace: event.target.value === "replace" })}
+            >
+              <option value="add">Keep them. A row with the same key is replaced</option>
+              <option value="replace">Replace the whole table</option>
+            </select>
+          </Field>
+        )}
         <Field label="Parallelism" hint="How many slots it uses. Start with 1">
           <input
             type="number"

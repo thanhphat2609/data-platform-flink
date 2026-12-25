@@ -1,6 +1,6 @@
 // The pictures in docs/images: make screenshots
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { addOrders, addShop, openWorksheet, poster, rows, run, SHOP, stop } from "./helpers";
+import { addOrders, addShop, openWorksheet, poster, rows, run, stop } from "./helpers";
 
 test.skip(!process.env.SCREENSHOTS, "only for make screenshots");
 test.use({ viewport: { width: 1360, height: 800 }, deviceScaleFactor: 2 });
@@ -67,14 +67,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.waitForTimeout(1000); // the check of the SQL
     await shot("batch-edit");
 
-    await copies(request);
-    await page.goto("/ingestion");
-    const ready = page.getByRole("row", { name: /Running/ });
-    await expect(ready).toHaveCount(2, { timeout: 60_000 });
-    await addChange(page);
-    await expect(page.getByRole("button", { name: "Has changed" })).toBeVisible();
-    await shot("ingestion");
-
+    await lakeOrders(request);
     await merged(request);
     await page.goto("/lake");
     await page.getByRole("button", { name: "lake_orders", exact: true }).click();
@@ -176,28 +169,14 @@ async function troubles(request: APIRequestContext, page: Page) {
   await other.close();
 }
 
-/** Two copies that run: customers of the shop, and orders from Kafka. */
-async function copies(request: APIRequestContext) {
-  if (await named(request, "jobs", "Copy lake_customers")) return;
+/** A job that keeps every order in the lake. */
+async function lakeOrders(request: APIRequestContext) {
+  if (await named(request, "jobs", "Keep all orders")) return;
   const post = poster(request);
-  const [shop] = await (await request.get("/api/v1/connections")).json();
-  const headers = { "X-Requested-With": "tests" };
-  await request.put(`/api/v1/connections/${shop.id}`, {
-    headers,
-    data: { ...SHOP, password: undefined, follow: true },
-  });
-  const customers = await (await request.get(`/api/v1/connections/${shop.id}/tables/customers`)).json();
   const { columns } = await (await request.get("/api/v1/topics/orders/preview")).json();
-  const { key_columns } = customers;
-  const sources = [
-    { connection_id: shop.id, database_table: "customers", columns: customers.columns, key_columns },
-    { topic: "orders", columns, description: "Every order, for reports" },
-  ];
-  for (const source of sources) {
-    const name = `lake_${source.topic ?? source.database_table}`;
-    const { job } = await post("/ingestions", { ...source, name });
-    await post(`/jobs/${job.id}/deploy`, { version: 1, start: "earliest" });
-  }
+  await post("/tables", { name: "lake_orders", lake: true, columns, description: "Every order, for reports" });
+  const { id } = await post("/jobs", { name: "Keep all orders", sql: "SELECT * FROM orders", output: "lake_orders" });
+  await post(`/jobs/${id}/deploy`, { version: 1, start: "earliest" });
 }
 
 /** The small files of the copied orders have been merged once. */
@@ -208,16 +187,4 @@ async function merged(request: APIRequestContext) {
     await poster(request)(`/lake/${(await named(request, "lake", "lake_orders")).id}/runs`, { action: "merge" });
   }
   await expect.poll(async () => (await last()).status, { timeout: 60_000 }).toBe("succeeded");
-}
-
-/** The page as it is when a column of the customers is gone. Only in the browser: the source stays as it is. */
-async function addChange(page: Page) {
-  const note = "Paused, because the source has changed: tier is gone";
-  await page.route("**/api/v1/ingestions", async (route) => {
-    const list = await (await route.fetch()).json();
-    const copy = list.find((one: { table: string }) => one.table === "lake_customers");
-    copy.changes = [{ text: "tier is gone", breaks: true, type: null }];
-    Object.assign(copy.job.deployment, { status: "stopped", note });
-    await route.fulfill({ json: list });
-  });
 }

@@ -86,10 +86,6 @@ export const api = {
   checkJob: ({ sql, python }: T.Code, output: string) =>
     call<{ problem: T.Problem | null }>("POST", "/jobs/check", { sql, python, output }),
 
-  ingestions: () => call<L.Ingestion[]>("GET", "/ingestions"),
-  createIngestion: (source: T.TableInput) => call<L.Ingestion>("POST", "/ingestions", source),
-  acceptChanges: (job: string) => call<L.Ingestion>("POST", `/ingestions/${job}/accept`),
-
   lake: () => call<L.LakeTable[]>("GET", "/lake"),
   maintenance: (table: string) => call<L.MaintenanceRun[]>("GET", `/lake/${table}/runs`),
   lookAfter: (table: string, action: L.MaintenanceAction) =>

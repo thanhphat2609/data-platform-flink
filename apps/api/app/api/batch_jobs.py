@@ -33,6 +33,7 @@ class Task(BaseModel):
     output: str
     depends_on: list[str] = Field([], max_length=50)
     parallelism: int = Field(1, ge=1, le=128)
+    replace: bool = False  # the results take the place of all rows of the table, not only of those with the same key
 
     @field_validator("sql")
     @classmethod
@@ -62,6 +63,12 @@ class BatchJobInput(BaseModel):
         if len(after) != len(self.tasks):
             raise ValueError("Two tasks have the same name")
         in_order(after)
+        outputs = [task.output for task in self.tasks]
+        for task in self.tasks:
+            if task.replace and outputs.count(task.output) > 1:
+                raise ValueError(
+                    f"{task.name} replaces the whole table {task.output}, so no other task can write to it"
+                )
         return self
 
 
@@ -222,7 +229,7 @@ async def _fill_in(db: Session, job: BatchJob, body: BatchJobInput, me: User, pl
     _no_circle(db, job, body.after_id)
     tasks = []
     for task in body.tasks:
-        may_write_to(db, me, task.output)
+        may_write_to(db, me, task.output, job.id, task.replace)
         try:
             query = _query(db, task.sql, body.time_zone)
             await check(platform.engines, platform.ddl, db, query, task.output, batch=True)

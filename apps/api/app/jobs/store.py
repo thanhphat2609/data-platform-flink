@@ -1,5 +1,6 @@
 """Read and write jobs, versions and deployments."""
 
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import func, select
@@ -75,7 +76,7 @@ def tables_of(db: Session, query: Query, output: str) -> list[StreamTable]:
 
 def jobs_with(db: Session, table: str) -> list[str]:
     """Names of the jobs that read or write this table."""
-    return sorted({job for job, query, output in _in_use(db) if table in names(query.sql, query.python) | {output}})
+    return sorted({use.job for use in _in_use(db) if table in names(use.query.sql, use.query.python) | {use.output}})
 
 
 def jobs_calling(db: Session, function: str) -> list[str]:
@@ -90,13 +91,38 @@ def jobs_calling(db: Session, function: str) -> list[str]:
     return sorted(db.scalars(found))
 
 
-def _in_use(db: Session) -> list[tuple[str, Query, str]]:
-    """The name of each job, what it computes and where that goes: in the newest version, and in the one that runs."""
+def other_writers(db: Session, table: str, but: str | None) -> list["Use"]:
+    """What fills this table, without the job with the id `but`."""
+    return [use for use in _in_use(db) if use.output == table and use.job_id != but]
+
+
+@dataclass(frozen=True)
+class Use:
+    """What a job, or a task of a batch job, computes and where that goes."""
+
+    job_id: str
+    job: str  # its name
+    query: Query
+    output: str
+    replace: bool = False  # it replaces the whole table
+
+
+def _in_use(db: Session) -> list[Use]:
+    """Of each job the newest version, and the one that runs."""
     newest, _ = newest_of_each_job(db)
     versions = [*newest.values(), *(db.get_one(JobVersion, (one.job_id, one.version)) for one in active(db))]
-    streaming = [(db.get_one(Job, version.job_id).name, query_of(version), version.output) for version in versions]
+    streaming = [
+        Use(version.job_id, db.get_one(Job, version.job_id).name, query_of(version), version.output)
+        for version in versions
+    ]
     batch = [
-        (db.get_one(BatchJob, version.job_id).name, query_of_task(task), task["output"])
+        Use(
+            version.job_id,
+            db.get_one(BatchJob, version.job_id).name,
+            query_of_task(task),
+            task["output"],
+            task.get("replace", False),
+        )
         for version in in_use(db)
         for task in version.tasks
     ]

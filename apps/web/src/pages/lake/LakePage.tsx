@@ -28,8 +28,8 @@ export function LakePage() {
       <ErrorBanner error={error} onRetry={() => void reload()} />
       {!data && !error && <Loading what="the lake" />}
       {data?.length === 0 && (
-        <Empty icon={Waves} title="The lake has no tables yet" action={<Link to="/ingestion">Ingestion</Link>}>
-          Copy a source into the lake, or let a job write its results there.
+        <Empty icon={Waves} title="The lake has no tables yet" action={<Link to="/jobs">Streaming jobs</Link>}>
+          Let a job write its results there, or a copy of a table.
         </Empty>
       )}
       {data && data.length > 0 && (
