@@ -65,3 +65,9 @@ export async function addShop(request: APIRequestContext) {
 /** Send something to the API, and give its answer. */
 export const poster = (request: APIRequestContext) => async (path: string, data: object) =>
   (await request.post(`/api/v1${path}`, { headers, data })).json();
+
+/** On the page of a job. The tests after this one need its slots. */
+export async function stopJob(page: Page) {
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.getByRole("status").locator(".badge")).toHaveText("Stopped", { timeout: 60_000 });
+}

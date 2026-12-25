@@ -36,9 +36,18 @@ def two_workers(live: Cluster, jobs: Cluster, python: Cluster) -> Iterator[None]
     yield
 
 
+def _all_free(cluster: Cluster) -> bool:
+    now = cluster.overview()
+    return now["slots-available"] == now["slots-total"]
+
+
 @pytest.fixture
 def streaming_job(jobs: Cluster) -> Iterator[str]:
-    """A job that never ends and has state: orders and money per city."""
+    """A job that never ends and has state: orders and money per city.
+
+    It uses two slots, as many as one worker has. So after a worker is lost, no other job may need one.
+    """
+    wait_for("all slots to be free. Stop your jobs first", lambda: _all_free(jobs))
     session = jobs.session(execution__checkpointing__interval="3s", parallelism__default="2")
     session.run(ORDERS_SQL)
     session.run(

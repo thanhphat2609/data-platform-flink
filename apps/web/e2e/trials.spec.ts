@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addOrders, poster } from "./helpers";
+import { addOrders, poster, stopJob } from "./helpers";
 
 const PER_CITY = "SELECT city, COUNT(*) AS orders FROM orders GROUP BY city";
 const RESULTS = `tested_${Date.now()}`; // a new one each time, because Kafka keeps the topic
@@ -54,7 +54,10 @@ test("a version is tested beside the one that runs", async ({ page, request }) =
     await expect(page.getByRole("status").locator(".badge")).toHaveText("Running");
     await page.getByRole("button", { name: "Deploy", exact: true }).click();
     await expect(page.getByRole("dialog")).toContainText("Its last test: 4 rows. Compared with version 1: 4 changed");
+    await page.keyboard.press("Escape");
   });
+
+  await stopJob(page);
 });
 
 test("a job that is too small gets advice", async ({ page, request }) => {
