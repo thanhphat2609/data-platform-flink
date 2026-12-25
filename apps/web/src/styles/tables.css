@@ -54,3 +54,15 @@
   gap: var(--space-sm);
   width: min(640px, 100%);
 }
+.key-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-md);
+}
+.key-picker label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  cursor: pointer;
+}

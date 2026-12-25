@@ -4,6 +4,7 @@ import { api, type StreamTable, type TableInput } from "../../api";
 import { ErrorBanner, Loading } from "../../components/states";
 import { Field, useLoad } from "../../components/ui";
 import { ColumnsEditor } from "./ColumnsEditor";
+import { KeyPicker } from "./KeyPicker";
 
 const NEW: TableInput = {
   name: "",
@@ -12,6 +13,7 @@ const NEW: TableInput = {
   columns: [],
   time_column: null,
   late_seconds: 5,
+  key_columns: [],
 };
 
 /** "Shop.Orders-v1" → "shop_orders_v1" */
@@ -58,9 +60,12 @@ export function TableForm({ table }: { table?: StreamTable }) {
     setSaving(true);
     setError(null);
     const time_column = times.some((column) => column.name === form.time_column) ? form.time_column : null;
+    const names = new Set(form.columns.map((column) => column.name));
+    const key_columns = form.key_columns.filter((name) => names.has(name));
+    const input = { ...form, time_column, key_columns };
     try {
-      if (table) await api.changeTable(table.id, { ...form, time_column });
-      else await api.createTable({ ...form, time_column });
+      if (table) await api.changeTable(table.id, input);
+      else await api.createTable(input);
       navigate("/tables");
     } catch (failure) {
       setError(failure);
@@ -115,6 +120,12 @@ export function TableForm({ table }: { table?: StreamTable }) {
       {form.topic && !reading && (
         <>
           <ColumnsEditor columns={form.columns} onChange={(columns) => set({ columns })} />
+          <KeyPicker
+            columns={form.columns}
+            chosen={form.key_columns}
+            onChange={(key_columns) => set({ key_columns })}
+            hint="Only for topics where a newer message replaces the older one with the same key. Most have none."
+          />
           <div className="form-grid">
             <Field label="Time column" hint="When it happened. Needed to count per minute or hour">
               <select

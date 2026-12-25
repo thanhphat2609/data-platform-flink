@@ -33,30 +33,44 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/app/api/tables.py` | Tables, topics, and the preview of a topic |
 | `apps/api/app/api/worksheets.py` | A person's worksheets |
 | `apps/api/app/api/queries.py` | Live queries: check, run, read, stop, history |
+| `apps/api/app/api/jobs.py` | Jobs and their versions |
+| `apps/api/app/api/job_actions.py` | Deploy, stop, log |
 | `apps/api/app/api/cluster.py` | Workers and free slots of the live cluster |
 | `apps/api/app/db/models.py` | The tables of the platform's own database |
 | `apps/api/app/db/session.py` | The connection and the migrations |
 | `apps/api/app/flink/gateway.py` | Client of the SQL Gateway: sessions, statements, results page by page |
 | `apps/api/app/flink/errors.py` | Finds the useful sentence, the line and the column in Flink's errors |
 | `apps/api/app/flink/statements.py` | Allows one `SELECT` only; finds the names in a query |
-| `apps/api/app/flink/jobmanager.py` | Client of the JobManager |
+| `apps/api/app/flink/jobmanager.py` | Client of the JobManager: jobs, saved state, stop, errors, logs |
+| `apps/api/app/jobs/deployer.py` | Deploys, replaces, stops; goes back when a version is not healthy |
+| `apps/api/app/jobs/health.py` | Waits for free slots, for a healthy job, for its end |
+| `apps/api/app/jobs/watcher.py` | Looks at the cluster all the time and writes down how jobs are doing |
+| `apps/api/app/jobs/status.py` | The words for how a deployment is doing |
+| `apps/api/app/jobs/statements.py` | From a version to the statements and settings for Flink |
+| `apps/api/app/jobs/plan.py` | Columns of a query, and whether it fits its table |
+| `apps/api/app/jobs/store.py` | Reads and writes jobs, versions and deployments |
+| `apps/api/app/jobs/logs.py` | The log lines of one job |
 | `apps/api/app/queries/runner.py` | Runs live queries with their limits, and keeps the rows |
 | `apps/api/app/queries/changelog.py` | Turns Flink's changes into the rows as they are now |
 | `apps/api/app/tables/ddl.py` | From a saved table to `CREATE TABLE` |
 | `apps/api/app/tables/infer.py` | Guesses columns and types from JSON messages |
-| `apps/api/app/tables/topics.py` | Lists Kafka topics and reads their newest messages |
+| `apps/api/app/tables/topics.py` | Lists and creates Kafka topics, and reads their newest messages |
 | `apps/api/app/users/passwords.py` | Hashes and checks passwords |
 | `apps/api/app/users/sessions.py` | Sign-in sessions |
 | `apps/api/app/users/first_admin.py` | Creates the first person from the settings |
 | `apps/api/migrations/env.py` | Runs migrations (Alembic) |
 | `apps/api/migrations/script.py.mako` | The template of a new migration |
 | `apps/api/migrations/versions/0001_live_sql.py` | Users, tables, worksheets, history |
+| `apps/api/migrations/versions/0002_streaming_jobs.py` | Jobs, versions, deployments, tables with a key |
 | `apps/api/tests/conftest.py` | The server with a real Postgres and a stand-in for Flink |
 | `apps/api/tests/fake_gateway.py` | The stand-in for the SQL Gateway |
+| `apps/api/tests/fake_cluster.py` | The stand-in for the JobManager |
 | `apps/api/tests/test_auth.py` | Sign-in; every route needs a person |
 | `apps/api/tests/test_changelog.py` | Changed and deleted rows |
 | `apps/api/tests/test_ddl.py` | `CREATE TABLE`, and types that try to break out of it |
+| `apps/api/tests/test_deployments.py` | Deploy, go back, stop, crash, log |
 | `apps/api/tests/test_infer.py` | Guessing types |
+| `apps/api/tests/test_jobs.py` | Jobs and versions, checks, tables for results |
 | `apps/api/tests/test_queries.py` | Rows, stop, limits, errors |
 | `apps/api/tests/test_statements.py` | What may run and what may not |
 | `apps/api/tests/test_tables.py` | Saving tables, wrong input, topics |
@@ -92,6 +106,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/src/components/Sidebar.tsx` | The menu |
 | `apps/web/src/components/ui.tsx` | Page header, labelled field, loading data |
 | `apps/web/src/components/states.tsx` | Loading, empty, error, not found |
+| `apps/web/src/components/ReadFromSelect.tsx` | Where in the topics to start |
 | `apps/web/src/components/StatusBadge.tsx` | A status as icon, word and color |
 | `apps/web/src/components/Dialog.tsx` | A dialog that keeps the focus inside |
 | `apps/web/src/components/ConfirmDelete.tsx` | Asks before something is deleted |
@@ -100,6 +115,18 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/src/components/editorTheme.ts` | The look of the editor |
 | `apps/web/src/pages/SignInPage.tsx` | Sign in |
 | `apps/web/src/pages/HistoryPage.tsx` | Query history |
+| `apps/web/src/pages/jobs/JobsPage.tsx` | The list of jobs |
+| `apps/web/src/pages/jobs/JobPage.tsx` | One job: how it is doing, and its buttons |
+| `apps/web/src/pages/jobs/JobFacts.tsx` | Version, start, output, saved state in one row |
+| `apps/web/src/pages/jobs/Versions.tsx` | The versions with their SQL |
+| `apps/web/src/pages/jobs/Deployments.tsx` | Every time the job was started |
+| `apps/web/src/pages/jobs/JobLog.tsx` | The log |
+| `apps/web/src/pages/jobs/DeployDialog.tsx` | Which version, and from which state |
+| `apps/web/src/pages/jobs/JobFormPage.tsx` | The page to make a job or a version |
+| `apps/web/src/pages/jobs/JobForm.tsx` | Its form |
+| `apps/web/src/pages/jobs/NewOutput.tsx` | Makes a table for the results of a query |
+| `apps/web/src/pages/jobs/useJob.ts` | One job, asked for again and again |
+| `apps/web/src/pages/tables/KeyPicker.tsx` | Chooses the key columns |
 | `apps/web/src/pages/tables/TablesPage.tsx` | The list of tables |
 | `apps/web/src/pages/tables/TableFormPage.tsx` | The page to add or change a table |
 | `apps/web/src/pages/tables/TableForm.tsx` | Its form, filled in from the topic |
@@ -121,6 +148,8 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/src/styles/states.css` | Loading and empty |
 | `apps/web/src/styles/dialogs.css` | Dialogs |
 | `apps/web/src/styles/sign-in.css` | The sign-in page |
+| `apps/web/src/styles/tabs.css` | Tabs |
+| `apps/web/src/styles/jobs.css` | The job pages |
 | `apps/web/src/styles/worksheets.css` | The worksheet page |
 | `apps/web/src/styles/tables.css` | The table pages |
 | `apps/web/e2e/setup.ts` | Signs in, and starts with an empty platform |
@@ -128,6 +157,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/e2e/sign-in.spec.ts` | Sign in and out |
 | `apps/web/e2e/tables.spec.ts` | Add, change and delete a table |
 | `apps/web/e2e/worksheets.spec.ts` | Run, stop, limits, mistakes, saving |
+| `apps/web/e2e/jobs.spec.ts` | From a worksheet to a job that is changed and goes back by itself |
 | `apps/web/e2e/layout.spec.ts` | Phone width, dialogs with the keyboard |
 | `apps/web/e2e/screenshots.spec.ts` | Takes the pictures of the docs |
 

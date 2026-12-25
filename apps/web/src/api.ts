@@ -46,7 +46,7 @@ export const api = {
   me: () => call<T.Person>("GET", "/auth/me"),
 
   tables: () => call<T.StreamTable[]>("GET", "/tables"),
-  createTable: (table: T.TableInput) => call<T.StreamTable>("POST", "/tables", table),
+  createTable: (table: T.TableInput & { create_topic?: boolean }) => call<T.StreamTable>("POST", "/tables", table),
   changeTable: (id: string, table: T.TableInput) => call<T.StreamTable>("PUT", `/tables/${id}`, table),
   deleteTable: (id: string) => call<void>("DELETE", `/tables/${id}`),
   topics: () => call<T.Topic[]>("GET", "/topics"),
@@ -64,6 +64,18 @@ export const api = {
   query: (id: string, version: number) => call<T.Query | undefined>("GET", `/queries/${id}?version=${version}`),
   stopQuery: (id: string) => call<T.Query>("POST", `/queries/${id}/stop`),
   history: () => call<T.HistoryItem[]>("GET", "/queries"),
+
+  jobs: () => call<T.JobLine[]>("GET", "/jobs"),
+  job: (id: string) => call<T.Job>("GET", `/jobs/${id}`),
+  createJob: (job: T.JobInput) => call<T.Job>("POST", "/jobs", job),
+  addVersion: (id: string, version: T.VersionInput) => call<T.Job>("POST", `/jobs/${id}/versions`, version),
+  deleteJob: (id: string) => call<void>("DELETE", `/jobs/${id}`),
+  deployJob: (id: string, deploy: T.DeployInput) => call<T.Job>("POST", `/jobs/${id}/deploy`, deploy),
+  stopJob: (id: string) => call<T.Job>("POST", `/jobs/${id}/stop`),
+  jobLog: (id: string) => call<{ lines: string[] }>("GET", `/jobs/${id}/log`),
+  planJob: (sql: string) => call<T.Plan>("POST", "/jobs/plan", { sql }),
+  checkJob: (sql: string, output: string) =>
+    call<{ problem: T.Problem | null }>("POST", "/jobs/check", { sql, output }),
 
   liveCluster: () => call<T.Cluster>("GET", "/cluster/live"),
 };

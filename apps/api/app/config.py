@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     live_gateway: str
     live_jobmanager: str
 
+    # The jobs cluster: the same two parts.
+    jobs_gateway: str
+    jobs_jobmanager: str
+
     # The first admin, created when there are no users yet.
     admin_email: str = ""
     admin_password: str = ""
@@ -23,3 +27,11 @@ class Settings(BaseSettings):
     query_max_rows: int = 1000
     query_max_seconds: int = 300
     queries_per_user: int = 2
+
+    # Jobs. A new version that is not healthy after this time is taken back.
+    deploy_max_seconds: int = 120
+    watch_every_seconds: float = 5
+
+    # Kafka topics that the platform creates for the results of jobs.
+    topic_partitions: int = 4
+    topic_replication: int = 1

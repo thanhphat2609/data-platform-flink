@@ -19,6 +19,10 @@ A message that is not JSON is skipped. A field that does not fit its type is emp
 
 ![The form to add a table](../images/add-table-light.png)
 
+### Tables with a key
+
+Some topics say how a thing is *now*: a newer message replaces the older one with the same key. Then choose the key columns. Such a table is always read from its start, whatever **Read from** says. Leave the key empty for events, such as orders.
+
 ## Ask
 
 Open a worksheet, write one `SELECT`, press **Run** (or Ctrl + Enter, ⌘ + Enter on a Mac). To run only a part, select it first. Mistakes are underlined while you type.
@@ -43,7 +47,7 @@ GROUP BY window_start, window_end
 | You press **Stop**, or run another one from the same page | |
 | 1,000 rows | Add a filter, or count instead of listing |
 | You close the page | After 30 seconds, so that nobody's slot is lost |
-| 5 minutes | A question that needs an answer all the time should be a job (milestone 2) |
+| 5 minutes | A question that needs an answer all the time should be a [job](streaming-jobs.md): press **Save as job** |
 | The server restarts | Run it again |
 
 You can have two queries running. The rows are not kept: **Query history** shows what you ran, and opens it again.

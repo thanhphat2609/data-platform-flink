@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import httpx
@@ -15,6 +16,9 @@ class FakeGateway:
     endless: bool = False  # a query on a stream: after the last page there are more, empty ones
     refuse: dict[str, str] = field(default_factory=dict)  # text in a statement → the error it gets
     statements: list[str] = field(default_factory=list)
+    answers: dict[str, list[list]] = field(default_factory=dict)  # start of a statement → its rows
+    settings: list[dict[str, str]] = field(default_factory=list)  # of every session
+    on_insert: Callable[[str, dict[str, str]], str] | None = None  # starts a job and gives its id
     sessions: int = 0  # open now
     closed: int = 0  # operations that were closed
 
@@ -25,6 +29,7 @@ class FakeGateway:
         path = request.url.path
         if path == "/v2/sessions":
             self.sessions += 1
+            self.settings.append(json.loads(request.content)["properties"])
             return httpx.Response(200, json={"sessionHandle": "s"})
         if path.endswith("/statements"):
             self.statements.append(json.loads(request.content)["statement"])
@@ -43,6 +48,14 @@ class FakeGateway:
         for text, error in self.refuse.items():
             if text in statement:
                 return httpx.Response(500, json={"errors": ["Internal server error.", error]})
+        if statement.startswith("INSERT") and self.on_insert:
+            return httpx.Response(
+                200, json={"resultType": "EOS", "jobID": self.on_insert(statement, self.settings[-1])}
+            )
+        for start, rows in self.answers.items():
+            if statement.startswith(start):
+                data = [{"kind": "INSERT", "fields": row} for row in rows]
+                return httpx.Response(200, json={"resultType": "EOS", "results": {"columns": ORDERS, "data": data}})
         select = statement.lstrip().upper().startswith(("SELECT", "WITH"))
         pages = self.pages if select else [[("INSERT", ["OK"])]]
         more = page < len(pages) or (select and self.endless)

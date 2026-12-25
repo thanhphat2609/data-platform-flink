@@ -1,6 +1,7 @@
-"""Look into Kafka: which topics there are, and some messages of one."""
+"""Look into Kafka: which topics there are, and some messages of one. And create a topic."""
 
 from confluent_kafka import Consumer, KafkaException, TopicPartition
+from confluent_kafka.admin import AdminClient, NewTopic
 
 _WAIT = 5  # seconds
 
@@ -39,6 +40,16 @@ class Topics:
             consumer.assign(starts)
             messages = consumer.consume(expected, timeout=_WAIT) if expected else []
             return [message.value() for message in messages if not message.error() and message.value()]
+
+    def create(self, topic: str, partitions: int, replication: int, latest_only: bool) -> None:
+        """`latest_only`: Kafka may drop a message when a newer one has the same key."""
+        config = {"cleanup.policy": "compact"} if latest_only else {}
+        admin = AdminClient({"bootstrap.servers": self._settings["bootstrap.servers"], "log_level": 0})
+        new = NewTopic(topic, num_partitions=partitions, replication_factor=replication, config=config)
+        try:
+            admin.create_topics([new], request_timeout=_WAIT)[topic].result(_WAIT * 2)
+        except KafkaException as error:
+            raise KafkaDown(f"Kafka could not create the topic: {error.args[0].str()}") from error
 
     def _consumer(self) -> "_Open":
         return _Open(self._settings)

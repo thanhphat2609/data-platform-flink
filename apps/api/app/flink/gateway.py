@@ -43,7 +43,7 @@ class GatewaySession:
                 page = _page(answer)
                 yield page
                 path = answer.get("nextResultUri")
-                if not page.changes:
+                if path and not page.changes:
                     await asyncio.sleep(0.2)
         finally:
             await call(self._http, "DELETE", f"{operation}/close")

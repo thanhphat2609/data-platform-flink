@@ -1,0 +1,28 @@
+import { ArrowLeft } from "lucide-react";
+import { useState } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
+import { api, type VersionInput } from "../../api";
+import { ErrorBanner, Loading } from "../../components/states";
+import { PageHeader, useLoad } from "../../components/ui";
+import { JobForm } from "./JobForm";
+
+/** Make a job, or a new version of one. */
+export function JobFormPage() {
+  const { id } = useParams();
+  const fromWorksheet = (useLocation().state as { sql?: string } | null)?.sql ?? "";
+  const [load] = useState(() => () => (id ? api.job(id) : Promise.resolve(null)));
+  const { data: job, error, reload } = useLoad(load);
+  const empty: VersionInput = { sql: fromWorksheet, output: "", parallelism: 1, forget_after_days: 0, note: "" };
+  return (
+    <>
+      <Link className="back" to={id ? `/jobs/${id}` : "/jobs"}>
+        <ArrowLeft size={14} aria-hidden="true" />
+        {job?.name ?? "Jobs"}
+      </Link>
+      <PageHeader title={id ? `New version of ${job?.name ?? "the job"}` : "New job"} />
+      <ErrorBanner error={error} onRetry={() => void reload()} />
+      {id && !job && !error && <Loading what="the job" />}
+      {(!id || job) && <JobForm job={job ?? undefined} start={job?.newest_version ?? empty} />}
+    </>
+  );
+}

@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Text
+from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -48,6 +48,8 @@ class StreamTable(Base):
     columns: Mapped[list[dict[str, str]]] = mapped_column(JSON)  # [{"name": ..., "type": ...}]
     time_column: Mapped[str | None]  # event time: needed for windows
     late_seconds: Mapped[int] = mapped_column(default=5)
+    # Which row a message is about. With a key, a new message replaces the older one with the same key.
+    key_columns: Mapped[list[str]] = mapped_column(JSON, default=list)
     created_by: Mapped[str]
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
 
@@ -72,5 +74,50 @@ class QueryRecord(Base):
     status: Mapped[str]
     note: Mapped[str] = mapped_column(default="")
     row_count: Mapped[int] = mapped_column(default=0)
+    started_at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+    ended_at: Mapped[datetime | None]
+
+
+class Job(Base):
+    """A streaming job: one query that always runs, and writes into one table."""
+
+    __tablename__ = "jobs"
+    id: Mapped[str] = mapped_column(primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(unique=True)
+    description: Mapped[str] = mapped_column(default="")
+    created_by: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class JobVersion(Base):
+    """What a job does. A version never changes: an edit makes the next one."""
+
+    __tablename__ = "job_versions"
+    job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), primary_key=True)
+    number: Mapped[int] = mapped_column(primary_key=True)
+    sql: Mapped[str]
+    output: Mapped[str]  # the name of a StreamTable
+    parallelism: Mapped[int]
+    forget_after_days: Mapped[int]  # state of a key that is not seen for so long is dropped; 0 is never
+    note: Mapped[str]
+    created_by: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class Deployment(Base):
+    """One time that a version was started. `state_path` is the newest saved state, to go on from."""
+
+    __tablename__ = "deployments"
+    id: Mapped[str] = mapped_column(primary_key=True, default=new_id)
+    job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), index=True)
+    version: Mapped[int]
+    status: Mapped[str] = mapped_column(default="starting")  # see jobs/status.py
+    note: Mapped[str] = mapped_column(default="")
+    started_from: Mapped[str]  # in words, such as "the oldest message"
+    flink_job_id: Mapped[str | None]
+    state_path: Mapped[str | None]
+    state_at: Mapped[datetime | None]
+    state_bytes: Mapped[int | None] = mapped_column(BigInteger)
+    started_by: Mapped[str]
     started_at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
     ended_at: Mapped[datetime | None]

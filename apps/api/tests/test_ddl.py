@@ -9,6 +9,7 @@ TABLE = StreamTable(
     columns=[{"name": "id", "type": "BIGINT"}, {"name": "at", "type": "TIMESTAMP_LTZ(3)"}],
     time_column="at",
     late_seconds=5,
+    key_columns=[],
 )
 
 
@@ -19,15 +20,25 @@ def test_the_whole_statement() -> None:
         "  `at` TIMESTAMP_LTZ(3),\n"
         "  WATERMARK FOR `at` AS `at` - INTERVAL '0 00:00:05' DAY TO SECOND\n"
         ") WITH (\n"
-        "  'connector' = 'kafka',\n"
         "  'topic' = 'shop.orders',\n"
         "  'properties.bootstrap.servers' = 'kafka:9092',\n"
+        "  'connector' = 'kafka',\n"
         "  'format' = 'json',\n"
         "  'json.timestamp-format.standard' = 'ISO-8601',\n"
         "  'json.ignore-parse-errors' = 'true',\n"
         "  'scan.startup.mode' = 'earliest-offset'\n"
         ")"
     )
+
+
+def test_a_table_with_a_key_keeps_the_newest_row_of_each_key() -> None:
+    table = StreamTable(
+        name="t", topic="t", columns=[{"name": "id", "type": "BIGINT"}], time_column=None, key_columns=["id"]
+    )
+    statement = create_table(table, "kafka:9092", "latest", now=0)
+    assert "PRIMARY KEY (`id`) NOT ENFORCED" in statement
+    assert "'connector' = 'upsert-kafka'" in statement
+    assert "scan.startup" not in statement, "it must always read the whole topic"
 
 
 def test_read_from_some_time_ago() -> None:

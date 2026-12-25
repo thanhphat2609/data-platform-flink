@@ -2,7 +2,7 @@
 
 A self-service data platform for Apache Flink: explore Kafka with live SQL, then turn a working query into a streaming or batch job. It runs on Docker, on one master machine and as many workers as you need.
 
-> **Status: milestone 1 of 9, live SQL.** You can explore Kafka topics with SQL in the browser, add workers, and lose one without losing a job. Jobs that you save and deploy come with milestone 2. **Not tested:** real VMs and Azure. See the [roadmap](docs/roadmap.md).
+> **Status: milestone 2 of 9, streaming SQL jobs.** You can explore Kafka topics with SQL in the browser and turn a query into a job that always runs. A new version goes on from the saved state, and a bad one is taken back by itself. Batch jobs with a schedule come with milestone 3. **Not tested:** real VMs and Azure. See the [roadmap](docs/roadmap.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/worksheet-dark.png">
@@ -23,7 +23,7 @@ Open http://localhost:8080 and sign in with `admin@example.com` and `local-only-
 SELECT city, COUNT(*) AS orders, SUM(amount) AS amount FROM orders GROUP BY city
 ```
 
-More: [run it on your computer](docs/getting-started/local.md), [live SQL](docs/guides/live-sql.md).
+More: [run it on your computer](docs/getting-started/local.md), [live SQL](docs/guides/live-sql.md), [streaming jobs](docs/guides/streaming-jobs.md).
 
 ## How it fits together
 
@@ -32,10 +32,9 @@ flowchart LR
   user([You]) --> web
   subgraph master[Master machine]
     web[Web app] --> api[API]
-    api --- db[(Postgres<br/>users, tables, worksheets)]
-    api --> gl[SQL Gateway<br/>live]
-    gl --> jl[JobManager<br/>live]
-    gj[SQL Gateway<br/>jobs] --> jj[JobManager<br/>jobs]
+    api --- db[(Postgres<br/>users, tables, jobs)]
+    api --> gl[SQL Gateway<br/>live] --> jl[JobManager<br/>live]
+    api --> gj[SQL Gateway<br/>jobs] --> jj[JobManager<br/>jobs]
     zk[(ZooKeeper<br/>who leads, which jobs run)]
     jl --- zk
     jj --- zk
@@ -67,11 +66,18 @@ More in the [architecture overview](docs/architecture/overview.md).
 | [`docs`](docs/index.md) | all documentation |
 | [`scripts`](scripts) | checks that CI runs |
 
+## A job
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/job-dark.png">
+  <img alt="The page of a job: it runs, its versions are at the left and the SQL at the right" src="docs/images/job-light.png">
+</picture>
+
 Every file is listed in the [codemap](docs/architecture/codemap.md). Reasons are in the [decisions](docs/adr/README.md) and the [research](docs/research/README.md).
 
 ## Security in short
 
-The web app has a sign-in, and only a single `SELECT` can run in it. Flink itself has no sign-in: whoever reaches its ports can run code. Locally every port is open on `127.0.0.1` only. Do not run this on a server that others can reach.
+The web app has a sign-in, and people write a `SELECT` only: the platform writes every other statement. Flink itself has no sign-in: whoever reaches its ports can run code. Locally every port is open on `127.0.0.1` only. Do not run this on a server that others can reach.
 
 ---
 
