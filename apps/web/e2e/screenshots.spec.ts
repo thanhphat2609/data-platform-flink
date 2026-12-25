@@ -70,6 +70,12 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByRole("button", { name: "Has changed" })).toBeVisible();
     await shot("ingestion");
 
+    await merged(request);
+    await page.goto("/lake");
+    await page.getByRole("button", { name: "lake_orders", exact: true }).click();
+    await expect(page.getByRole("dialog").getByRole("cell", { name: /files? → / })).toBeVisible();
+    await shot("lake");
+
     await troubles(request, page);
     await page.goto("/operations");
     await expect(page.getByRole("cell", { name: "Failed", exact: true }).first()).toBeVisible({ timeout: 60_000 });
@@ -190,6 +196,16 @@ async function copies(request: APIRequestContext) {
     const { job } = await post("/ingestions", { ...source, name });
     await post(`/jobs/${job.id}/deploy`, { version: 1, start: "earliest" });
   }
+}
+
+/** The small files of the copied orders have been merged once. */
+async function merged(request: APIRequestContext) {
+  const last = async () => (await named(request, "lake", "lake_orders")).last_run;
+  if (!(await last())) {
+    await new Promise((later) => setTimeout(later, 15_000)); // so that there are some files
+    await poster(request)(`/lake/${(await named(request, "lake", "lake_orders")).id}/runs`, { action: "merge" });
+  }
+  await expect.poll(async () => (await last()).status, { timeout: 60_000 }).toBe("succeeded");
 }
 
 /** The page as it is when a column of the customers is gone. Only in the browser: the source stays as it is. */

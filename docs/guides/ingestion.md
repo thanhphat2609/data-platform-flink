@@ -62,7 +62,25 @@ Tables of the lake are under **Tables** like all others.
 | A streaming job, a table without a key | The rows now, and then each new one |
 | A streaming job, a table with a key | The table once, at the start: Flink cannot follow rows that are replaced |
 
+A streaming job that reads the lake must not be stopped for more than two days. What it has not read by then is in versions that are gone, and it must start again from the beginning of the table.
+
 The columns of such a table cannot be changed by hand. **Deleting it deletes its rows too.**
+
+## Its files are looked after
+
+A job adds small files at every save, twice a minute. Many small files make queries slow. So the platform measures each table every five minutes, and does something only when it pays off:
+
+| Work | When | What happens |
+|---|---|---|
+| Merge files | 50 new files since the last time, and they are small, or a tenth of the rows were replaced | Few large files are written, without the replaced rows |
+| Remove old versions | Once a day, when there are versions older than 48 hours | They go, with the files that only they need |
+| Delete lost files | Once a day, when old versions were removed | Files that no version knows go when they are older than 72 hours |
+
+**Operate → Lake** shows all tables. Press a table to see what was done, and what it brought. Its team can also start each work there at once.
+
+![The files of a table: three kinds of work, and what was done](../images/lake-light.png)
+
+Copies, jobs and queries go on meanwhile. If the work fails, the table stays as it was, its team gets an alert, and the platform tries again after 6 hours.
 
 ## For the data team
 
@@ -71,5 +89,8 @@ The columns of such a table cannot be changed by hand. **Deleting it deletes its
 - Jobs hold the key of the storage. Python code of users can read it: another reason for reviews.
 - `DPF_CHECK_SOURCES_EVERY_SECONDS` (60) says how often sources are compared.
 - A new version of a job names its columns, so an older version still runs after a column was added.
-- Many small files and old versions pile up. Looking after them is milestone 7.
+- The platform [looks after the files](#its-files-are-looked-after) by itself.
 - For Azure, set `LAKE_LOCATION` to `abfss://…`, `LAKE_STORAGE` and `LAKE_FILES` to Azure's settings, and the three `AZURE_…` settings. **Not tested yet** (milestone 9).
+- Looking after files runs as short jobs on the **Python** cluster, one at a time, so it takes no slot from the copies. One round merges at most 10 GB; the rest follows in the next one.
+- Its settings are of the API: `DPF_LOOK_AFTER_LAKE_EVERY_SECONDS` (300), `DPF_LAKE_MERGE_AFTER_FILES` (50), `DPF_LAKE_KEEP_HOURS` (48), `DPF_LAKE_UNUSED_HOURS` (72).
+- **A backup older than `DPF_LAKE_KEEP_HOURS` cannot bring the lake back**: its files are deleted. Never set it lower than the time between two backups, and `DPF_LAKE_UNUSED_HOURS` never lower than it.

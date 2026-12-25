@@ -1,6 +1,6 @@
 # Looking after the tables of the lake
 
-What we tried before milestone 7, with real Flink 2.2.2, Iceberg 1.12.0 and Polaris 1.9.1. Nothing of it is built yet.
+What we tried before and during milestone 7, with real Flink 2.2.2, Iceberg 1.12.0 and Polaris 1.9.1.
 
 ## Why
 
@@ -18,29 +18,21 @@ make reading slow. Files of old versions are never deleted by themselves.
 
 The copy went on writing during all of it. All storage was a local stand-in for S3.
 
-## The plan
-
-1. **The API decides when.** The catalog knows the number of files, their size, deleted rows and versions of each table.
-   Work starts only when these numbers say that it pays off.
-2. **A short job does the work**, started by the runner on the Python cluster. So it takes no slot from the copies, and
-   none while there is nothing to do.
-3. **Each piece of work is recorded**: the table, what was done, the numbers before and after. A page "Lake" shows it,
-   with a button to do it now.
-4. **Old versions stay 48 hours**, and unused files at least 3 days. A backup that is brought back needs the files that
-   the tables had at that time, so an older backup cannot bring the lake back.
+How it works now: [its files are looked after](../guides/ingestion.md#its-files-are-looked-after).
 
 ## How the job is started
 
-Iceberg's own `TableMaintenance` never ends and keeps a slot. We use its parts for one round, from Python through `py4j`:
+Iceberg's own `TableMaintenance` never ends and keeps a slot. We use its parts for one round, from Python through `py4j` (`apps/runner/lake.py`):
 
 - Make one with `RewriteDataFiles.builder()`, `ExpireSnapshots.builder()` or `DeleteOrphanFiles.builder()`.
-- Call its method `append` with 8 arguments. It is not public, so this needs reflection, and a test for each new Iceberg.
+- Call its method `append` with 8 arguments. It is not public, so this needs reflection. **Test it again with each new Iceberg.**
 - Its input is a stream of one `Trigger.create(now, 0)`.
 
-Three things went wrong first:
+## What went wrong first
 
+- **The time of the order decides what is old.** We first gave it a time with a window over the whole stream. That time is the end of all times, so *every* version and *every* file was old enough to delete. Now it is Iceberg's own `PunctuatedWatermarkStrategy`, and a test checks that young versions stay.
 - **Call `open()` on the `TableLoader`** before `append`. Without it, removing versions fails with "catalog is null".
-- **The trigger needs a time.** Without it, removing unused files starts again for ever. A window over the whole stream
-  (`GlobalWindows.createWithEndOfStreamTrigger()`) gives it one.
-- **A job that failed inside says FINISHED.** The error is only in the log, as `TaskResult{success=false}`. Compare the
-  numbers of the table before and after.
+- **A job that failed inside says FINISHED.** The truth is in the log of the worker only, and in other words for each kind of work.
+- **The log has the id of the job only when the source runs apart** (`disableChaining`).
+- **Deleting files failed from the second job on**, with "closed classloader": Iceberg keeps its threads from one job to the next. The setting `classloader.check-leaked-classloader: false` helps.
+- **A job that reads a table row by row stops** when the version it stands at is removed. So versions stay for two days.

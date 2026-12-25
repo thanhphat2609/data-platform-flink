@@ -29,4 +29,4 @@
 | Merge files only when a table needs it | 7 |
 | Finding old files and deleting them are two steps, with a record | 7 |
 
-Iceberg's own Flink library can already merge files, remove old versions and find unused files. We use that, and add the part that decides when.
+Iceberg's own Flink library can already merge files, remove old versions and find unused files. We use that, and add the part that decides when: [what we tried](lake-maintenance.md).

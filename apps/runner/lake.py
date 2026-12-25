@@ -55,7 +55,8 @@ def _one_order(java: Any, stream: Any) -> Any:
     api = java.org.apache.iceberg.flink.maintenance.api
     order = api.Trigger.create(int(time.time() * 1000), 0)
     orders = stream.fromCollection(java.java.util.Collections.singletonList(order))
-    return orders.assignTimestampsAndWatermarks(api.TableMaintenance.PunctuatedWatermarkStrategy())
+    orders = orders.assignTimestampsAndWatermarks(api.TableMaintenance.PunctuatedWatermarkStrategy())
+    return orders.disableChaining()  # what runs together with a source is logged without the id of the job
 
 
 def _append(java: Any, work: Any, orders: Any, table: Any, asked: dict) -> None:
