@@ -1,4 +1,4 @@
-# data-platform-flink
+# Data Platform Flink
 
 A self-service data platform for Apache Flink: explore Kafka with live SQL, then turn a working query into a streaming or batch job. It runs on Docker, on one master machine and as many workers as you need.
 

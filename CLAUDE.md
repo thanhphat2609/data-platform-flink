@@ -1,4 +1,4 @@
-# data-platform-flink
+# Data Platform Flink
 
 A self-service platform for Apache Flink on Docker: live SQL, streaming and batch jobs. One master machine, and as many workers as needed.
 
