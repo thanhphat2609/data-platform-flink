@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { addOrders, editor, openWorksheet, rows, run } from "./helpers";
+import { addOrders, editor, openWorksheet, rows, run, write } from "./helpers";
 
 const NOW = Date.now(); // new names each time, because Kafka keeps the topics
 const SIZES = `sizes_${NOW}`;
@@ -58,14 +58,14 @@ test("a Python function: try it, save it, and call it in a job", async ({ page, 
 
   await test.step("a mistake shows with its line", async () => {
     await page.goto("/functions/new");
-    await editor(page).fill(SIZE_OF.replace("amount > 20", "amont > 20"));
+    await write(page, SIZE_OF.replace("amount > 20", "amont > 20"));
     await page.getByLabel("Values").fill("30\n5");
     await button(page, "Run").click();
     await expect(page.getByRole("alert")).toContainText("line 6: NameError");
   });
 
   await test.step("it gives the right values, and is saved", async () => {
-    await editor(page).fill(SIZE_OF);
+    await write(page, SIZE_OF);
     await button(page, "Run").click();
     await expect(page.getByRole("row", { name: "size_of(30)" })).toContainText('"large"');
     await expect(page.getByRole("row", { name: "size_of(5)" })).toContainText('"small"');
@@ -104,7 +104,7 @@ test("a whole job in Python", async ({ page, request }) => {
   await page.getByLabel("Python", { exact: true }).check();
   await expect(editor(page)).toContainText("def job(t_env");
   const code = `def job(t_env):\n    return t_env.sql_query("SELECT order_id, amount FROM orders WHERE amount > 20")`;
-  await editor(page).fill(code);
+  await write(page, code);
   await page.getByLabel("Write the results to").selectOption("+");
   await expect(page.getByRole("dialog").getByText(/^order_id/)).toBeVisible({ timeout: 60_000 });
   await page.getByRole("dialog").getByLabel("Table name").fill(LARGE);

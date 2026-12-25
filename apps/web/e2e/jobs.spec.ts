@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addOrders, editor, openWorksheet, rows, run, stop } from "./helpers";
+import { addOrders, editor, openWorksheet, rows, run, stop, write } from "./helpers";
 
 const PER_CITY = "SELECT city, COUNT(*) AS orders\nFROM orders\nGROUP BY city";
 
@@ -45,7 +45,7 @@ test("from a worksheet to a job that is changed, goes back by itself, and is sto
 
   await test.step("a new version goes on from the saved state", async () => {
     await page.getByRole("link", { name: "Edit" }).click();
-    await editor(page).fill(`${PER_CITY} -- the same`);
+    await write(page, `${PER_CITY} -- the same`);
     await page.getByLabel("What changes").fill("A comment");
     await button(page, "Save version").click();
     await deploy(page, 2);
@@ -56,7 +56,7 @@ test("from a worksheet to a job that is changed, goes back by itself, and is sto
 
   await test.step("a version whose state does not fit is taken back", async () => {
     await page.getByRole("link", { name: "Edit" }).click();
-    await editor(page).fill(PER_CITY.replace("COUNT(*)", "COUNT(DISTINCT customer_id)"));
+    await write(page, PER_CITY.replace("COUNT(*)", "COUNT(DISTINCT customer_id)"));
     await button(page, "Save version").click();
     await deploy(page, 3);
     await expect(page.getByText("Went back to version 2")).toBeVisible({ timeout: 90_000 });
@@ -102,7 +102,7 @@ test("a job whose columns do not fit the table is not saved", async ({ page, req
   await addOrders(request);
   await page.goto("/jobs/new");
   await page.getByLabel("Name", { exact: true }).fill("Wrong");
-  await editor(page).fill("SELECT 1 AS x");
+  await write(page, "SELECT 1 AS x");
   await page.getByLabel("Write the results to").selectOption("orders");
   await button(page, "Save job").click();
   await expect(page.getByRole("alert")).toContainText(/do not match/);

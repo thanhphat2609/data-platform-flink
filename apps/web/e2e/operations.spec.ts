@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { addOrders, editor } from "./helpers";
+import { addOrders, write } from "./helpers";
 
 const PASSWORD = "a-password-for-tests";
 
@@ -38,7 +38,7 @@ test("an editor makes a job, and an admin looks at it first", async ({ page, bro
     const results = `big_orders_${Date.now()}`;
     await mai.goto("/jobs/new");
     await mai.getByLabel("Name", { exact: true }).fill(job);
-    await editor(mai).fill("SELECT order_id, amount\nFROM orders\nWHERE amount > 50");
+    await write(mai, "SELECT order_id, amount\nFROM orders\nWHERE amount > 50");
     const output = mai.getByLabel("Write the results to");
     await expect(output.getByRole("option", { name: "orders", exact: true })).toHaveCount(0); // of another team
     await output.selectOption("+");
@@ -60,7 +60,7 @@ test("an editor makes a job, and an admin looks at it first", async ({ page, bro
     await expect(mai.getByRole("status")).toContainText("Use 100");
 
     await mai.getByRole("link", { name: "Edit" }).click();
-    await editor(mai).fill("SELECT order_id, amount\nFROM orders\nWHERE amount > 100");
+    await write(mai, "SELECT order_id, amount\nFROM orders\nWHERE amount > 100");
     await mai.getByRole("button", { name: "Save version" }).click();
     await expect(mai.getByRole("status")).toContainText("Version 2 waits");
     await page.reload();
