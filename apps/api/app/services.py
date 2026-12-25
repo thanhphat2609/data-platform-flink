@@ -8,11 +8,16 @@ from .connections.secrets import Secrets
 from .db.session import make_engine, session_factory
 from .flink.gateway import Gateway
 from .flink.jobmanager import JobManager
+from .jobs.cleanup import Cleanup
 from .jobs.deployer import Deployer
 from .jobs.watcher import Watcher
+from .loop import Loop
+from .operations.alerts import Alerts
+from .operations.sampler import Sampler
 from .queries.runner import QueryRunner
 from .tables.ddl import Ddl
 from .tables.topics import Topics
+from .users.attempts import Attempts
 
 
 class Services:
@@ -29,14 +34,31 @@ class Services:
         self.ddl = Ddl(settings.kafka_bootstrap, self.secrets)
         self.queries = QueryRunner(self.live, self.sessions, settings)
         self.deployer = Deployer(self.jobs, self.jobs_cluster, self.ddl, self.sessions, settings)
-        self.watcher = Watcher(self.jobs_cluster, self.sessions, self.deployer, settings.watch_every_seconds)
+        patience = settings.alert_after_restarting_seconds
+        self.watcher = Watcher(self.jobs_cluster, self.sessions, self.deployer, patience)
         self.batch = BatchRunner(self.jobs, self.jobs_cluster, self.ddl, self.sessions, settings)
+        self.alerts = Alerts(self.sessions, self.secrets, settings.public_url)
+        self.attempts = Attempts()
+        sampler = Sampler(self.jobs_cluster, self.sessions)
+        cleanup = Cleanup(self.jobs_cluster, self.sessions, settings.states_to_keep)
+        self._loops = [
+            Loop(self.watcher.look, settings.watch_every_seconds),
+            Loop(self.batch.look, settings.watch_every_seconds),
+            Loop(self.alerts.send_new, settings.watch_every_seconds),
+            Loop(sampler.look, settings.sample_every_seconds),
+            Loop(cleanup.look, settings.clean_up_every_seconds),
+        ]
+
+    def start(self) -> None:
+        for loop in self._loops:
+            loop.start()
 
     async def close(self) -> None:
-        await self.watcher.close()
-        await self.batch.close()
+        for loop in self._loops:
+            await loop.close()
         await self.deployer.close()
         await self.queries.close()
+        await self.alerts.close()
         for client in (self.live, self.live_cluster, self.jobs, self.jobs_cluster):
             await client.close()
         self.engine.dispose()

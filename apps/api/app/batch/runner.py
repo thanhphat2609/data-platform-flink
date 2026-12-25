@@ -10,12 +10,14 @@ from datetime import timedelta
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..config import Settings
-from ..db.models import BatchJob, BatchVersion, Run, TaskRun, utcnow
+from ..db.base import utcnow
+from ..db.models import BatchJob, BatchVersion, Run, TaskRun
 from ..flink.errors import FlinkError
 from ..flink.gateway import Gateway
 from ..flink.jobmanager import JobManager, RunningJob
 from ..jobs.store import tables_of
 from ..jobs.submit import submit
+from ..operations.alerts import raise_alert
 from ..tables.ddl import Ddl
 from . import store
 from .schedule import last_period
@@ -37,15 +39,6 @@ class BatchRunner:
         self._sessions = sessions
         self._settings = settings
         self._one_at_a_time = asyncio.Lock()
-        self._task: asyncio.Task[None] | None = None
-
-    def start(self) -> None:
-        self._task = asyncio.create_task(self._watch())
-
-    async def close(self) -> None:
-        if self._task:
-            self._task.cancel()
-            await asyncio.wait([self._task])
 
     async def cancel(self, run_id: str, by: str) -> None:
         """Stop a run and its tasks on the cluster. FlinkError if the cluster does not answer."""
@@ -61,16 +54,9 @@ class BatchRunner:
                     _end(run, CANCELLED)
                 db.commit()
 
-    async def _watch(self) -> None:
-        while True:
-            try:
-                async with self._one_at_a_time:
-                    await self._look()
-            except FlinkError:
-                pass  # the cluster does not answer: ask again soon
-            except Exception:
-                log.exception("Could not look at the batch jobs")
-            await asyncio.sleep(self._settings.watch_every_seconds)
+    async def look(self) -> None:
+        async with self._one_at_a_time:
+            await self._look()
 
     async def _look(self) -> None:
         with self._sessions() as db:
@@ -131,6 +117,10 @@ class BatchRunner:
             _end(run, SUCCEEDED if succeeded else FAILED)
             if succeeded:
                 self._start_followers(db, job, run)
+            else:
+                failed = next(task for task in tasks.values() if task.status != SUCCEEDED)
+                text = f"The batch job {job.name} failed in the task {failed.name}: {failed.note}"
+                raise_alert(db, job.team, text, f"/batch/{job.id}/runs/{run.id}")
 
     async def _compare(self, job: BatchJob, task: TaskRun, found: list[RunningJob]) -> None:
         """What the cluster says about a task that was started."""

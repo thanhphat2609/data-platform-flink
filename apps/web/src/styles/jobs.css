@@ -30,6 +30,7 @@
   border: 0;
 }
 .choices legend {
+  padding: 0;
   margin-bottom: var(--space-sm);
   font-weight: 600;
 }
@@ -42,6 +43,9 @@
   display: flex;
   gap: var(--space-sm);
   cursor: pointer;
+}
+.choices > label > input {
+  margin-top: 3px;
 }
 .choices > label .small {
   display: block;

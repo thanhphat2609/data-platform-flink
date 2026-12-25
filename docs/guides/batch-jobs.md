@@ -63,4 +63,4 @@ Results go to a table of a database, or to a Kafka topic. The platform does not 
 - Batch tasks run on the **jobs** cluster, at most `DPF_BATCH_TASKS_AT_ONCE` (4) at the same time in the whole platform, so that slots are left for streaming jobs. A task waits when no slot is free.
 - On Flink's page a task has the name of the job, then its own name.
 - Everything about runs is in Postgres. When the API restarts, it finds the running tasks again and goes on.
-- **Not there yet:** alerts when a run fails (milestone 4).
+- A run that fails sends an [alert](operations.md#alerts).

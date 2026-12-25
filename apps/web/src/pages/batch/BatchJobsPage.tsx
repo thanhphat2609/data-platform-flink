@@ -1,13 +1,14 @@
 import { CalendarClock, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
+import { useMay } from "../../auth";
 import { Empty, ErrorBanner, Loading } from "../../components/states";
 import { StatusBadge } from "../../components/StatusBadge";
 import { PageHeader, useLoad } from "../../components/ui";
 import { ago, exact } from "../../format";
 import { starts } from "./schedule";
 
-const add = (
+const addJob = (
   <Link className="btn btn--primary" to="/batch/new">
     <Plus size={14} aria-hidden="true" />
     New batch job
@@ -15,6 +16,7 @@ const add = (
 );
 
 export function BatchJobsPage() {
+  const add = useMay().build && addJob;
   const { data, error, reload } = useLoad(api.batchJobs, 5000);
   const name = (id: string) => data?.find((job) => job.id === id)?.name;
   return (
@@ -37,7 +39,7 @@ export function BatchJobsPage() {
                 <th>Name</th>
                 <th>Starts</th>
                 <th>Next</th>
-                <th>Made by</th>
+                <th>Team</th>
               </tr>
             </thead>
             <tbody>
@@ -66,7 +68,9 @@ export function BatchJobsPage() {
                   <td className="nowrap" title={job.next_at ? exact(job.next_at) : undefined}>
                     {job.paused ? "Paused" : job.next_at && ago(job.next_at)}
                   </td>
-                  <td className="muted">{job.created_by}</td>
+                  <td className="nowrap" title={`Made by ${job.created_by}`}>
+                    {job.team}
+                  </td>
                 </tr>
               ))}
             </tbody>

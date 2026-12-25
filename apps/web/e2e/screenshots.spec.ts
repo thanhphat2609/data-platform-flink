@@ -1,5 +1,5 @@
 // The pictures in docs/images: make screenshots
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { addOrders, addShop, openWorksheet, rows, run, stop } from "./helpers";
 
 test.skip(!process.env.SCREENSHOTS, "only for make screenshots");
@@ -17,6 +17,7 @@ GROUP BY city`;
 
 for (const theme of ["light", "dark"] as const) {
   test(`pictures, ${theme}`, async ({ page, request }) => {
+    test.setTimeout(300_000); // the first one starts all jobs, and waits for their numbers
     const shot = (name: string) => page.screenshot({ path: `../../docs/images/${name}-${theme}.png` });
     await page.emulateMedia({ colorScheme: theme });
     await addOrders(request);
@@ -39,6 +40,11 @@ for (const theme of ["light", "dark"] as const) {
     await page.getByRole("button", { name: "Deploy", exact: true }).click();
     await shot("deploy");
 
+    await page.keyboard.press("Escape");
+    await page.getByRole("tab", { name: "Metrics" }).click();
+    await expect(page.getByRole("img", { name: /^Rows per second/ })).toBeVisible({ timeout: 100_000 });
+    await shot("metrics");
+
     const { batch, last } = await batchJob(request);
     await page.goto(`/batch/${batch}/runs/${last}`);
     await expect(page.getByRole("status").locator(".badge")).toHaveText("Succeeded", { timeout: 90_000 });
@@ -47,12 +53,20 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByRole("status")).toContainText("Next:");
     await page.waitForTimeout(1000); // the check of the SQL
     await shot("batch-edit");
+
+    await troubles(request, page);
+    await page.goto("/operations");
+    await expect(page.getByRole("cell", { name: "Failed" })).toBeVisible({ timeout: 60_000 });
+    await shot("operations");
+    await page.goto("/reviews");
+    await expect(page.getByRole("article")).toBeVisible();
+    await shot("reviews");
   });
 }
 
 /** The job "Orders per city" with two versions. The second test finds the one of the first. */
 async function runningJob(request: APIRequestContext): Promise<string> {
-  const [found] = await (await request.get("/api/v1/jobs")).json();
+  const found = await named(request, "jobs", "Orders per city");
   if (found) return found.id;
   const post = poster(request);
   const { columns } = await post("/jobs/plan", { sql: SQL });
@@ -70,6 +84,9 @@ async function runningJob(request: APIRequestContext): Promise<string> {
 const poster = (request: APIRequestContext) => async (path: string, data: object) =>
   (await request.post(`/api/v1${path}`, { headers: { "X-Requested-With": "tests" }, data })).json();
 
+const named = async (request: APIRequestContext, kind: string, name: string) =>
+  (await (await request.get(`/api/v1/${kind}`)).json()).find((one: { name: string }) => one.name === name);
+
 const PER_TIER = `SELECT {{ day }}, c.tier, COUNT(*), SUM(o.amount)
 FROM orders o
 JOIN customers c ON c.customer_id = o.customer_id
@@ -80,7 +97,7 @@ GROUP BY c.tier`;
 async function batchJob(request: APIRequestContext): Promise<{ batch: string; last: string }> {
   await addShop(request);
   const post = poster(request);
-  const [found] = await (await request.get("/api/v1/batch-jobs")).json();
+  const found = await named(request, "batch-jobs", "Daily tiers");
   if (found) return { batch: found.id, last: found.last_run.id };
   const task = (name: string, sql: string, ...depends_on: string[]) => ({
     name,
@@ -104,4 +121,33 @@ async function batchJob(request: APIRequestContext): Promise<{ batch: string; la
   });
   const [{ id: last }] = await post(`/batch-jobs/${id}/runs`, {});
   return { batch: id, last };
+}
+
+/** A batch job that fails, and a new version by an editor that waits for a review. */
+async function troubles(request: APIRequestContext, page: Page) {
+  if (await named(request, "batch-jobs", "Average basket")) return;
+  const post = poster(request);
+  const sql = "SELECT {{ day }}, tier, COUNT(*), CAST(MAX(1 / (customer_id - customer_id)) AS DECIMAL(20, 2))";
+  const tasks = [{ name: "baskets", sql: `${sql}\nFROM customers\nGROUP BY tier`, output: "tier_daily" }];
+  const { id } = await post("/batch-jobs", { name: "Average basket", retries: 0, tasks });
+  await post(`/batch-jobs/${id}/runs`, {});
+
+  const mai = {
+    name: "Mai",
+    email: "mai@example.com",
+    team: "Data Team",
+    role: "editor",
+    password: "for-pictures-only",
+  };
+  await post("/people", mai);
+  const other = await page
+    .context()
+    .browser()!
+    .newContext({ storageState: undefined, baseURL: new URL(page.url()).origin });
+  const as_mai = poster(other.request);
+  await as_mai("/auth/sign-in", { email: mai.email, password: mai.password });
+  const job = await named(request, "jobs", "Orders per city");
+  const version = { sql: SQL.replace("<> 'cancelled'", "= 'delivered'"), output: "orders_per_city" };
+  await as_mai(`/jobs/${job.id}/versions`, { ...version, note: "Count only what was delivered" });
+  await other.close();
 }

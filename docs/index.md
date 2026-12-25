@@ -7,6 +7,8 @@
 | Run a query all the time | [Streaming jobs](guides/streaming-jobs.md) |
 | Run queries by a schedule | [Batch jobs](guides/batch-jobs.md) |
 | Use MySQL or SQL Server | [Connections](guides/connections.md) |
+| Give people access, approve jobs | [People, teams and reviews](guides/teams.md) |
+| Look after the platform | [Operations](guides/operations.md) |
 | Understand it | [Architecture](architecture/overview.md), [Infrastructure](infrastructure/overview.md) |
 | Change it | [Design system](design/design-system.md), [Codemap](architecture/codemap.md), [Rules](../CLAUDE.md) |
 | Know what comes next | [Roadmap](roadmap.md) |

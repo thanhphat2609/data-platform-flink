@@ -5,6 +5,11 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Sidebar } from "./components/Sidebar";
 import { Loading, NotFound } from "./components/states";
 import { HistoryPage } from "./pages/HistoryPage";
+import { AlertChannelsPage } from "./pages/operations/AlertChannelsPage";
+import { AuditPage } from "./pages/operations/AuditPage";
+import { OperationsPage } from "./pages/operations/OperationsPage";
+import { ReviewsPage } from "./pages/operations/ReviewsPage";
+import { PeoplePage } from "./pages/people/PeoplePage";
 import { BatchJobPage } from "./pages/batch/BatchJobPage";
 import { BatchJobsPage } from "./pages/batch/BatchJobsPage";
 import { RunPage } from "./pages/batch/RunPage";
@@ -54,6 +59,11 @@ function Shell() {
               <Route path="/batch/:id/edit" element={<BatchJobFormPage />} />
               <Route path="/batch/:job/runs/:id" element={<RunPage />} />
               <Route path="/connections" element={<ConnectionsPage />} />
+              <Route path="/operations" element={<OperationsPage />} />
+              <Route path="/reviews" element={<ReviewsPage />} />
+              <Route path="/audit" element={<AuditPage />} />
+              <Route path="/people" element={<PeoplePage />} />
+              <Route path="/alert-channels" element={<AlertChannelsPage />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>

@@ -16,6 +16,8 @@ import "./styles/worksheets.css";
 import "./styles/tables.css";
 import "./styles/jobs.css";
 import "./styles/batch.css";
+import "./styles/charts.css";
+import "./styles/operations.css";
 
 initTheme();
 

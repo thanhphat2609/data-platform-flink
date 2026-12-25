@@ -2,12 +2,13 @@ import { Plus, Table2, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type StreamTable } from "../../api";
+import { useMay } from "../../auth";
 import { ConfirmDelete } from "../../components/ConfirmDelete";
 import { Empty, ErrorBanner, Loading } from "../../components/states";
 import { PageHeader, useLoad } from "../../components/ui";
 import { ago, exact } from "../../format";
 
-const add = (
+const addTable = (
   <Link className="btn btn--primary" to="/tables/new">
     <Plus size={14} aria-hidden="true" />
     Add a table
@@ -15,6 +16,8 @@ const add = (
 );
 
 export function TablesPage() {
+  const may = useMay();
+  const add = may.build && addTable;
   const { data, error, reload } = useLoad(api.tables);
   const connections = useLoad(api.connections);
   const connectionName = (table: StreamTable) =>
@@ -43,6 +46,7 @@ export function TablesPage() {
                 <th>Data</th>
                 <th className="number">Columns</th>
                 <th>Time column</th>
+                <th>Team</th>
                 <th>Changed</th>
                 <th>
                   <span className="sr-only">Actions</span>
@@ -62,19 +66,22 @@ export function TablesPage() {
                   </td>
                   <td className="number">{table.columns.length}</td>
                   <td>{table.time_column ? <code>{table.time_column}</code> : <span className="muted">none</span>}</td>
+                  <td className="nowrap">{table.team}</td>
                   <td className="nowrap" title={`${exact(table.updated_at)}. Added by ${table.created_by}`}>
                     {ago(table.updated_at)}
                   </td>
                   <td className="cell-actions">
-                    <button
-                      className="btn btn--icon"
-                      type="button"
-                      aria-label={`Delete ${table.name}`}
-                      title="Delete"
-                      onClick={() => setDeleting(table)}
-                    >
-                      <Trash2 size={14} aria-hidden="true" />
-                    </button>
+                    {may.change(table) && (
+                      <button
+                        className="btn btn--icon"
+                        type="button"
+                        aria-label={`Delete ${table.name}`}
+                        title="Delete"
+                        onClick={() => setDeleting(table)}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

@@ -34,6 +34,18 @@ class Settings(BaseSettings):
     deploy_max_seconds: int = 120
     watch_every_seconds: float = 5
 
+    # A version that an editor saves runs only after an admin has approved it.
+    reviews: bool = True
+
+    # Saved states of each job that people can go back to. Older ones are deleted.
+    states_to_keep: int = 5
+    clean_up_every_seconds: float = 3600
+
+    # Alerts: a job that cannot start again for so long, and the address of the web app for the links.
+    alert_after_restarting_seconds: float = 300
+    public_url: str = "http://localhost:8080"
+    sample_every_seconds: float = 60  # for the charts
+
     # Batch jobs run on the same cluster, so they must leave slots for the streaming jobs.
     batch_tasks_at_once: int = 4
 

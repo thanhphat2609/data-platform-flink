@@ -34,7 +34,7 @@ const asName = (text: string) =>
     .replace(/^[^a-z]+|_+$/g, "")
     .slice(0, 63);
 
-export function TableForm({ table }: { table?: StreamTable }) {
+export function TableForm({ table, readOnly }: { table?: StreamTable; readOnly?: boolean }) {
   const navigate = useNavigate();
   const [form, setForm] = useState<TableInput>(table ?? NEW);
   const [source, setSource] = useState<"topic" | "database">(table?.connection_id ? "database" : "topic");
@@ -72,65 +72,69 @@ export function TableForm({ table }: { table?: StreamTable }) {
   };
 
   return (
-    <form className="panel table-form" onSubmit={submit}>
-      {!table && (
-        <fieldset className="choices choices--row">
-          <legend>Where is the data?</legend>
-          {(["topic", "database"] as const).map((value) => (
-            <label key={value}>
-              <input type="radio" name="source" checked={source === value} onChange={() => change(value)} />
-              {value === "topic" ? "In a Kafka topic" : "In a database"}
-            </label>
-          ))}
-        </fieldset>
-      )}
-      {source === "topic" ? (
-        <TopicPicker topic={form.topic} onChange={found} />
-      ) : (
-        <DatabasePicker connection={form.connection_id} table={form.database_table} onChange={found} />
-      )}
-      <div className="form-grid">
-        <Field label="Table name" hint={table ? "The name stays: saved queries use it" : "Used in SQL: FROM name"}>
-          <input
-            className="mono"
-            value={form.name}
-            onChange={(event) => set({ name: event.target.value })}
-            pattern="[a-z][a-z0-9_]*"
-            title="Start with a small letter; then small letters, digits and _"
-            maxLength={63}
-            readOnly={Boolean(table)}
-            required
-          />
-        </Field>
-        <Field label="Description" hint="Optional. Helps others to find it">
-          <input
-            value={form.description}
-            onChange={(event) => set({ description: event.target.value })}
-            maxLength={500}
-          />
-        </Field>
-      </div>
-      {(form.topic || form.database_table) && (
-        <>
-          <ColumnsEditor columns={form.columns} onChange={(columns) => set({ columns })} />
-          <KeyPicker
-            columns={form.columns}
-            chosen={form.key_columns}
-            onChange={(key_columns) => set({ key_columns })}
-            hint={KEY_HINT[source]}
-          />
-          {source === "topic" && <TimeColumn form={form} onChange={set} />}
-        </>
-      )}
-      <ErrorBanner error={error} />
-      <div className="form-actions">
-        <button className="btn btn--primary" type="submit" disabled={saving || !form.columns.length}>
-          {saving ? "Checking with Flink…" : table ? "Save changes" : "Add table"}
-        </button>
-        <button className="btn btn--secondary" type="button" onClick={() => navigate("/tables")}>
-          Cancel
-        </button>
-      </div>
+    <form onSubmit={submit}>
+      <fieldset className="panel table-form" disabled={readOnly}>
+        {!table && (
+          <fieldset className="choices choices--row">
+            <legend>Where is the data?</legend>
+            {(["topic", "database"] as const).map((value) => (
+              <label key={value}>
+                <input type="radio" name="source" checked={source === value} onChange={() => change(value)} />
+                {value === "topic" ? "In a Kafka topic" : "In a database"}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {source === "topic" ? (
+          <TopicPicker topic={form.topic} onChange={found} />
+        ) : (
+          <DatabasePicker connection={form.connection_id} table={form.database_table} onChange={found} />
+        )}
+        <div className="form-grid">
+          <Field label="Table name" hint={table ? "The name stays: saved queries use it" : "Used in SQL: FROM name"}>
+            <input
+              className="mono"
+              value={form.name}
+              onChange={(event) => set({ name: event.target.value })}
+              pattern="[a-z][a-z0-9_]*"
+              title="Start with a small letter; then small letters, digits and _"
+              maxLength={63}
+              readOnly={Boolean(table)}
+              required
+            />
+          </Field>
+          <Field label="Description" hint="Optional. Helps others to find it">
+            <input
+              value={form.description}
+              onChange={(event) => set({ description: event.target.value })}
+              maxLength={500}
+            />
+          </Field>
+        </div>
+        {(form.topic || form.database_table) && (
+          <>
+            <ColumnsEditor columns={form.columns} onChange={(columns) => set({ columns })} />
+            <KeyPicker
+              columns={form.columns}
+              chosen={form.key_columns}
+              onChange={(key_columns) => set({ key_columns })}
+              hint={KEY_HINT[source]}
+            />
+            {source === "topic" && <TimeColumn form={form} onChange={set} />}
+          </>
+        )}
+        <ErrorBanner error={error} />
+        {!readOnly && (
+          <div className="form-actions">
+            <button className="btn btn--primary" type="submit" disabled={saving || !form.columns.length}>
+              {saving ? "Checking with Flink…" : table ? "Save changes" : "Add table"}
+            </button>
+            <button className="btn btn--secondary" type="button" onClick={() => navigate("/tables")}>
+              Cancel
+            </button>
+          </div>
+        )}
+      </fieldset>
     </form>
   );
 }

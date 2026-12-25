@@ -11,12 +11,14 @@ from collections.abc import Coroutine
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..config import Settings
-from ..db.models import Deployment, Job, JobVersion, utcnow
+from ..db.base import utcnow
+from ..db.models import Deployment, Job, JobVersion
 from ..flink.errors import FlinkError
 from ..flink.gateway import Gateway
 from ..flink.jobmanager import JobManager
 from ..tables.ddl import Ddl
 from . import store
+from .alerting import alert_about
 from .health import wait_for_slots, wait_until_healthy, wait_until_over
 from .statements import Script, Start, script
 from .status import FAILED, RESTARTING, RUNNING, STOPPED, STOPPING
@@ -74,6 +76,8 @@ class Deployer:
         problem = await self._start(new_id, start)
         if problem and old_id:
             await self._go_back(old_id, problem, new_id)
+        elif problem:
+            self._alert(new_id, f"could not be started: {problem}")
 
     async def _go_back(self, old_id: str, problem: str, new_id: str) -> None:
         with self._sessions() as db:
@@ -89,7 +93,9 @@ class Deployer:
             db.commit()
             again_id = again.id
         self._end(new_id, FAILED, f"{problem}. Went back to the version before")
-        await self._start(again_id, Start(state_of=old_id))
+        failed = await self._start(again_id, Start(state_of=old_id))
+        now = f"and the version before does not start either: {failed}" if failed else "The version before runs again"
+        self._alert(again_id, f"could not be changed: {problem}. {now}")
 
     async def _start(self, deployment_id: str, start: Start) -> str:
         """Gives the problem, or an empty text when it runs."""
@@ -164,6 +170,11 @@ class Deployer:
             deployment = db.get_one(Deployment, deployment_id)
             for name, value in values.items():
                 setattr(deployment, name, value)
+            db.commit()
+
+    def _alert(self, deployment_id: str, what: str) -> None:
+        with self._sessions() as db:
+            alert_about(db, db.get_one(Deployment, deployment_id), what)
             db.commit()
 
     def _end(self, deployment_id: str, status: str, note: str) -> None:

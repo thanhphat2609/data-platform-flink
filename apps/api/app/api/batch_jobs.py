@@ -12,12 +12,14 @@ from sqlalchemy.orm import Session
 from ..batch import store
 from ..batch.schedule import WrongSchedule, check_zone, last_period, next_times
 from ..batch.tasks import WrongTasks, fill, in_order
-from ..db.models import BatchJob, utcnow
+from ..db.base import utcnow
+from ..db.models import BatchJob, User
 from ..flink.errors import FlinkError
 from ..flink.statements import NotAllowed, one_select
 from ..jobs.plan import Plan, check, plan
-from .deps import Db, Me, Platform
-from .jobs import Sql, SqlAndOutput
+from ..operations.audit import record
+from .deps import Db, Editor, Me, Platform, must_be_theirs
+from .jobs import Sql, SqlAndOutput, may_write_to
 from .queries import Check, Problem
 
 router = APIRouter(prefix="/batch-jobs", tags=["batch jobs"])
@@ -65,6 +67,9 @@ class VersionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     number: int
     tasks: list[Task]
+    review: str
+    reviewed_by: str | None
+    review_note: str
     created_by: str
     created_at: datetime
 
@@ -92,6 +97,7 @@ class BatchJobLine(BaseModel):
     after_id: str | None
     paused: bool
     next_at: datetime | None
+    team: str
     created_by: str
 
 
@@ -141,7 +147,7 @@ def show_next_times(cron: str, time_zone: str, _: Me) -> list[datetime]:
 
 
 @router.post("/plan")
-async def plan_task(body: SqlOfTask, _: Me, db: Db, platform: Platform) -> Plan:
+async def plan_task(body: SqlOfTask, _: Editor, db: Db, platform: Platform) -> Plan:
     """The columns of a query, to make a table for its results."""
     try:
         return await plan(platform.jobs, platform.ddl, db, _filled(body.sql, body.time_zone), batch=True)
@@ -150,7 +156,7 @@ async def plan_task(body: SqlOfTask, _: Me, db: Db, platform: Platform) -> Plan:
 
 
 @router.post("/check")
-async def check_task(body: CheckTask, _: Me, db: Db, platform: Platform) -> Check:
+async def check_task(body: CheckTask, _: Editor, db: Db, platform: Platform) -> Check:
     try:
         sql = _filled(body.sql, body.time_zone)
         await check(platform.jobs, platform.ddl, db, sql, body.output, batch=True)
@@ -162,9 +168,9 @@ async def check_task(body: CheckTask, _: Me, db: Db, platform: Platform) -> Chec
 
 
 @router.post("", status_code=201)
-async def create(body: BatchJobInput, me: Me, db: Db, platform: Platform) -> BatchJobOut:
-    job = BatchJob(created_by=me.email)
-    await _fill_in(db, job, body, me.email, platform)
+async def create(body: BatchJobInput, me: Editor, db: Db, platform: Platform) -> BatchJobOut:
+    job = BatchJob(created_by=me.email, team=me.team)
+    await _fill_in(db, job, body, me, platform)
     return batch_job_out(db, job)
 
 
@@ -174,40 +180,46 @@ def read(job_id: str, _: Me, db: Db) -> BatchJobOut:
 
 
 @router.put("/{job_id}")
-async def change(job_id: str, body: BatchJobInput, me: Me, db: Db, platform: Platform) -> BatchJobOut:
+async def change(job_id: str, body: BatchJobInput, me: Editor, db: Db, platform: Platform) -> BatchJobOut:
     """The next run uses the new tasks. A run that is under way goes on with the old ones."""
     job = find_batch_job(db, job_id)
-    await _fill_in(db, job, body, me.email, platform)
+    must_be_theirs(me, job)
+    await _fill_in(db, job, body, me, platform)
     return batch_job_out(db, job)
 
 
 @router.post("/{job_id}/pause")
-def pause(job_id: str, body: Pause, _: Me, db: Db) -> BatchJobOut:
+def pause(job_id: str, body: Pause, me: Editor, db: Db) -> BatchJobOut:
     """A paused job does not start by itself. It can still be started by hand."""
     job = find_batch_job(db, job_id)
+    must_be_theirs(me, job)
     job.paused = body.paused
     store.plan_next(job)
+    record(db, me, "paused" if body.paused else "resumed", f"batch job {job.name}")
     db.commit()
     return batch_job_out(db, job)
 
 
 @router.delete("/{job_id}", status_code=204)
-def delete(job_id: str, _: Me, db: Db) -> None:
+def delete(job_id: str, me: Editor, db: Db) -> None:
     job = find_batch_job(db, job_id)
+    must_be_theirs(me, job)
     if store.unfinished(db, job_id):
         raise HTTPException(409, "Cancel its runs first")
     if followers := store.followers(db, job_id):
         raise HTTPException(409, f"These jobs run after it: {', '.join(one.name for one in followers)}")
     db.delete(job)
+    record(db, me, "deleted", f"batch job {job.name}")
     db.commit()
 
 
-async def _fill_in(db: Session, job: BatchJob, body: BatchJobInput, by: str, platform: Platform) -> None:
+async def _fill_in(db: Session, job: BatchJob, body: BatchJobInput, me: User, platform: Platform) -> None:
     """Flink checks every task before anything is saved."""
     if db.scalar(select(BatchJob).where(BatchJob.name == body.name, BatchJob.id != (job.id or ""))):
         raise HTTPException(409, f"There is already a batch job {body.name}")
     _no_circle(db, job, body.after_id)
     for task in body.tasks:
+        may_write_to(db, me, task.output)
         try:
             sql = _filled(task.sql, body.time_zone)
             await check(platform.jobs, platform.ddl, db, sql, task.output, batch=True)
@@ -222,7 +234,8 @@ async def _fill_in(db: Session, job: BatchJob, body: BatchJobInput, by: str, pla
     store.plan_next(job)
     db.add(job)
     db.flush()
-    store.save_tasks(db, job, [task.model_dump() for task in body.tasks], by)
+    new_version = store.save_tasks(db, job, [task.model_dump() for task in body.tasks], me, platform.settings)
+    record(db, me, "saved", f"batch job {job.name}", "a new version" if new_version else "")
     db.commit()
 
 

@@ -1,5 +1,6 @@
 """A small client for a JobManager's REST API."""
 
+import asyncio
 from datetime import UTC, datetime
 from typing import Any
 
@@ -75,6 +76,30 @@ class JobManager:
 
     async def cancel(self, job_id: str) -> None:
         await self._call("PATCH", f"/jobs/{job_id}?mode=cancel")
+
+    async def vertices(self, job_id: str) -> list[str]:
+        """The ids of the parts of a job."""
+        return [vertex["id"] for vertex in (await self._call("GET", f"/jobs/{job_id}"))["vertices"]]
+
+    async def metric_names(self, job_id: str, vertex: str) -> list[str]:
+        answer = await self._send("GET", f"/jobs/{job_id}/vertices/{vertex}/subtasks/metrics")
+        return [metric["id"] for metric in answer.json()]
+
+    async def metrics(self, job_id: str, vertex: str, names: list[str]) -> list[dict[str, Any]]:
+        """Each with its sum and its largest value over all subtasks."""
+        url = httpx.URL(f"/jobs/{job_id}/vertices/{vertex}/subtasks/metrics", params={"get": ",".join(names)})
+        return (await self._send("GET", str(url))).json()
+
+    async def delete_state(self, path: str) -> None:
+        """Delete a savepoint or a checkpoint from the shared storage."""
+        request = (await self._call("POST", "/savepoint-disposal", {"savepoint-path": path}))["request-id"]
+        while True:
+            answer = await self._call("GET", f"/savepoint-disposal/{request}")
+            if answer["status"]["id"] == "COMPLETED":
+                break
+            await asyncio.sleep(0.5)
+        if "failure-cause" in answer["operation"]:
+            raise from_trace(answer["operation"]["failure-cause"]["stack-trace"])
 
     async def workers(self) -> list[dict[str, Any]]:
         return (await self._call("GET", "/taskmanagers"))["taskmanagers"]

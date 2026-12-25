@@ -1,7 +1,18 @@
 import { expect, test } from "@playwright/test";
 import { addOrders, openWorksheet } from "./helpers";
 
-const PAGES = ["/tables", "/tables/new", "/history", "/jobs/new", "/batch/new", "/connections"];
+const PAGES = [
+  "/tables",
+  "/tables/new",
+  "/history",
+  "/jobs/new",
+  "/batch/new",
+  "/connections",
+  "/operations",
+  "/reviews",
+  "/audit",
+  "/people",
+];
 
 test("nothing is wider than a phone", async ({ page, request }) => {
   await addOrders(request);

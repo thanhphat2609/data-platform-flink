@@ -13,7 +13,9 @@ A calm, dense tool for long working days. It looks like the SQL tools that peopl
 7. **Numbers are at the right**, in a fixed-width font.
 8. **Everything works with the keyboard**, and the focus is always visible. Text has a contrast of at least 4.5 to 1.
 9. **Phone width works**: the page is never wider than the screen; wide tables scroll by themselves.
-10. **No motion** for people who switched it off in their system.
+10. **A chart has one scale.** Lines have their own two colors, checked for color-blind readers in both themes. The arrow keys
+    move through it, and **Table** shows the same numbers.
+11. **No motion** for people who switched it off in their system.
 
 ## Where things are
 

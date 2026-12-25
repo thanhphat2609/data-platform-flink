@@ -3,6 +3,24 @@ export interface Person {
   id: string;
   email: string;
   name: string;
+  role: Role;
+  team: string;
+}
+export type Role = "viewer" | "editor" | "admin";
+export interface PersonInput {
+  name: string;
+  role: Role;
+  team: string;
+}
+
+/** Something that belongs to a team. */
+export interface Owned {
+  team: string;
+}
+export interface Reviewed {
+  review: "waiting" | "approved" | "refused";
+  reviewed_by: string | null;
+  review_note: string;
 }
 
 export interface Column {
@@ -21,7 +39,7 @@ export interface TableInput {
   late_seconds: number;
   key_columns: string[];
 }
-export interface StreamTable extends TableInput {
+export interface StreamTable extends TableInput, Owned {
   id: string;
   created_by: string;
   updated_at: string;
@@ -72,12 +90,6 @@ export interface HistoryItem {
   ended_at: string | null;
 }
 
-export interface Cluster {
-  workers: number;
-  slots: number;
-  free_slots: number;
-}
-
 export type JobStatus = "starting" | "running" | "restarting" | "stopping" | "stopped" | "finished" | "failed";
 
 export interface VersionInput {
@@ -91,7 +103,7 @@ export interface JobInput extends VersionInput {
   name: string;
   description: string;
 }
-export interface JobVersion extends VersionInput {
+export interface JobVersion extends VersionInput, Reviewed {
   number: number;
   created_by: string;
   created_at: string;
@@ -109,7 +121,7 @@ export interface Deployment {
   started_at: string;
   ended_at: string | null;
 }
-export interface JobLine {
+export interface JobLine extends Owned {
   id: string;
   name: string;
   description: string;
@@ -182,7 +194,7 @@ export interface RunLine {
   started_at: string | null;
   ended_at: string | null;
 }
-export interface BatchJobLine {
+export interface BatchJobLine extends Owned {
   id: string;
   name: string;
   description: string;
@@ -196,7 +208,7 @@ export interface BatchJobLine {
 export interface BatchJobInList extends BatchJobLine {
   last_run: RunLine | null;
 }
-export interface BatchVersion {
+export interface BatchVersion extends Reviewed {
   number: number;
   tasks: Task[];
   created_by: string;
@@ -218,7 +230,7 @@ export interface TaskRun {
   started_at: string | null;
   ended_at: string | null;
 }
-export interface Run extends RunLine {
+export interface Run extends RunLine, Owned {
   job_id: string;
   job_name: string;
   time_zone: string;

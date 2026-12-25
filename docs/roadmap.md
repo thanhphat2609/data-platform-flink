@@ -3,7 +3,7 @@
 A self-service platform for Apache Flink: explore with live SQL, then turn a working query into a streaming or batch
 job. It runs on Docker, on one master machine and as many workers as needed.
 
-**Now:** milestones 0 to 3 are built. Next is milestone 4, users and operations.
+**Now:** milestones 0 to 4 are built. Next is milestone 5, PyFlink.
 
 ## Principles
 
@@ -23,7 +23,7 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 | **1** (built) | **Live SQL.** Worksheet, saved tables, errors while typing | You query Kafka in the browser, with row and time limits |
 | **2** (built) | **Streaming SQL jobs.** Save as job, deploy, savepoints, logs | A job survives losing a worker, and a bad upgrade rolls back |
 | **3** (built) | **Batch SQL jobs.** Schedules, a graph of tasks, retries; read MySQL and SQL Server directly | A daily job runs after the job it depends on |
-| 4 | **Users and operations.** Roles, approvals, audit log, alerts, metrics | Each person can do only what their role allows |
+| **4** (built) | **Users and operations.** Roles, approvals, audit log, alerts, metrics | Each person can do only what their role allows |
 | 5 | **PyFlink.** Python functions in SQL, then full jobs, on a cluster of their own | A `.py` job deploys and upgrades like a SQL job |
 | 6 | **Iceberg catalog and ingestion.** One central catalog; Kafka and database changes into tables | A new table is set up in minutes; a breaking schema change pauses safely |
 | 7 | **Iceberg maintenance.** Compaction, snapshot expiry, orphan files | Files are merged only when needed, without stopping ingestion |
@@ -69,16 +69,31 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 - [x] A page for each run: the graph, the reason of a failure, the log
 - [ ] A test with a real SQL Server (it needs somebody to accept its license terms)
 
+### 4. Users and operations
+
+- [x] Roles and teams: everybody looks, a team changes its own things, admins look after all
+- [x] People: add, change, delete, new passwords; wrong passwords are slowed down
+- [x] Reviews: what an editor saves runs only after an admin has approved it, with the difference shown
+- [x] Audit log with search
+- [x] Alerts to webhooks for one team or all; nothing is lost when the API restarts
+- [x] Charts of each streaming job: rows, waiting messages, how busy
+- [x] A page for both clusters and for jobs that have a problem
+- [x] Old saved state is deleted
+- [x] Daily backups of the platform's database, and a test that restores one
+
 The other checklists are written when their milestone starts.
 
 ## Known limits
 
-- Old savepoints and checkpoints are not deleted by the platform. They stay in shared storage.
+- Checkpoints that Flink leaves behind after a crash are not deleted by the platform.
+- Sign-in is with a password only: no single sign-on, and no mail to reset a password.
+- Backups are on the master's own disk until `BACKUP_DIR` points to shared storage.
 - A result can reach Kafka twice after a crash (at least once). With a key this does no harm.
 
 ## Not tested yet
 
 - SQL Server as a source and as a target of jobs.
+- Alerts to a real Slack. The tests use a small server that takes the same message.
 - Real VMs, the firewall between them, and Azure Blob (milestone 9).
 - Losing the whole master machine, or the shared storage. The JobManager alone is tested.
 

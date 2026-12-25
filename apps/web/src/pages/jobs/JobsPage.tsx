@@ -1,12 +1,13 @@
 import { Plus, Workflow } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
+import { useMay } from "../../auth";
 import { Empty, ErrorBanner, Loading } from "../../components/states";
 import { StatusBadge } from "../../components/StatusBadge";
 import { PageHeader, useLoad } from "../../components/ui";
 import { ago, exact } from "../../format";
 
-const add = (
+const addJob = (
   <Link className="btn btn--primary" to="/jobs/new">
     <Plus size={14} aria-hidden="true" />
     New job
@@ -14,6 +15,7 @@ const add = (
 );
 
 export function JobsPage() {
+  const add = useMay().build && addJob;
   const { data, error, reload } = useLoad(api.jobs, 5000);
   return (
     <>
@@ -36,11 +38,11 @@ export function JobsPage() {
                 <th>Version</th>
                 <th>Writes to</th>
                 <th>Since</th>
-                <th>Made by</th>
+                <th>Team</th>
               </tr>
             </thead>
             <tbody>
-              {data.map(({ id, name, description, created_by, newest_version, deployment }) => (
+              {data.map(({ id, name, description, team, created_by, newest_version, deployment }) => (
                 <tr key={id}>
                   <td title={deployment?.note}>
                     {deployment ? (
@@ -65,7 +67,9 @@ export function JobsPage() {
                   <td className="nowrap" title={deployment ? exact(deployment.started_at) : undefined}>
                     {deployment && ago(deployment.ended_at ?? deployment.started_at)}
                   </td>
-                  <td className="muted">{created_by}</td>
+                  <td className="nowrap" title={`Made by ${created_by}`}>
+                    {team}
+                  </td>
                 </tr>
               ))}
             </tbody>

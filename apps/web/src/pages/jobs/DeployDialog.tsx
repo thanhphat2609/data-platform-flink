@@ -27,12 +27,14 @@ export function DeployDialog({ job, version: first, active, onDeploy, onClose }:
         <h2>Deploy {job.name}</h2>
         <Field label="Version">
           <select value={version} onChange={(event) => setVersion(Number(event.target.value))}>
-            {job.versions.map(({ number, note }) => (
-              <option key={number} value={number}>
-                {number}
-                {note && `: ${note}`}
-              </option>
-            ))}
+            {job.versions
+              .filter(({ review }) => review === "approved")
+              .map(({ number, note }) => (
+                <option key={number} value={number}>
+                  {number}
+                  {note && `: ${note}`}
+                </option>
+              ))}
           </select>
         </Field>
         <fieldset className="choices">

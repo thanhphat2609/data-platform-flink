@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter
 from pydantic import BaseModel
 
@@ -12,8 +14,8 @@ class ClusterOut(BaseModel):
     free_slots: int
 
 
-@router.get("/live")
-async def live(_: Me, platform: Platform) -> ClusterOut:
-    """How busy the live cluster is. A query needs a free slot to start."""
-    now = await platform.live_cluster.overview()
+@router.get("/{which}")
+async def cluster(which: Literal["live", "jobs"], _: Me, platform: Platform) -> ClusterOut:
+    """How busy a cluster is. A query or a job needs a free slot to start."""
+    now = await (platform.live_cluster if which == "live" else platform.jobs_cluster).overview()
     return ClusterOut(workers=now["taskmanagers"], slots=now["slots-total"], free_slots=now["slots-available"])

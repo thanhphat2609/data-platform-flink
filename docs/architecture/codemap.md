@@ -28,26 +28,38 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/app/main.py` | The server: start, routes, errors of Flink and Kafka as answers |
 | `apps/api/app/config.py` | Settings from `DPF_...` environment variables |
 | `apps/api/app/services.py` | Builds everything the server needs, once |
-| `apps/api/app/api/deps.py` | Who is asking, the database, and the guard against other sites |
-| `apps/api/app/api/auth.py` | Sign in and out |
+| `apps/api/app/loop.py` | Work that is done again and again while the server runs |
+| `apps/api/app/api/deps.py` | Who is asking and what they may do, the database, and the guard against other sites |
+| `apps/api/app/api/auth.py` | Sign in and out, change the own password |
 | `apps/api/app/api/tables.py` | Tables, topics, and the preview of a topic |
 | `apps/api/app/api/worksheets.py` | A person's worksheets |
 | `apps/api/app/api/queries.py` | Live queries: check, run, read, stop, history |
 | `apps/api/app/api/jobs.py` | Jobs and their versions |
 | `apps/api/app/api/job_actions.py` | Deploy, stop, log |
-| `apps/api/app/api/cluster.py` | Workers and free slots of the live cluster |
+| `apps/api/app/api/cluster.py` | Workers and free slots of each cluster |
 | `apps/api/app/api/connections.py` | Connections to databases, and what is in them |
 | `apps/api/app/api/batch_jobs.py` | Batch jobs: make, change, pause, start, check |
 | `apps/api/app/api/batch_runs.py` | One run: look, cancel, go on, log |
-| `apps/api/app/db/models.py` | The tables of the platform's own database |
+| `apps/api/app/api/people.py` | People, roles, new passwords |
+| `apps/api/app/api/reviews.py` | Versions that wait for an admin |
+| `apps/api/app/api/alerts.py` | Alerts and their channels |
+| `apps/api/app/api/audit.py` | Who changed what |
+| `apps/api/app/api/health.py` | The numbers of a job over time; what needs attention |
+| `apps/api/app/db/base.py` | What all tables of the platform's own database share |
+| `apps/api/app/db/models.py` | People, tables, worksheets, jobs and runs |
+| `apps/api/app/db/operations.py` | Audit log, alerts, samples of jobs, unused state |
 | `apps/api/app/db/session.py` | The connection and the migrations |
 | `apps/api/app/flink/gateway.py` | Client of the SQL Gateway: sessions, statements, results page by page |
 | `apps/api/app/flink/errors.py` | Finds the useful sentence, the line and the column in Flink's errors |
 | `apps/api/app/flink/statements.py` | Allows one `SELECT` only; finds the names in a query |
 | `apps/api/app/flink/jobmanager.py` | Client of the JobManager: jobs, saved state, stop, errors, logs |
+| `apps/api/app/flink/metrics.py` | From Flink's metrics to the four numbers of a job |
 | `apps/api/app/jobs/deployer.py` | Deploys, replaces, stops; goes back when a version is not healthy |
 | `apps/api/app/jobs/health.py` | Waits for free slots, for a healthy job, for its end |
 | `apps/api/app/jobs/watcher.py` | Looks at the cluster all the time and writes down how jobs are doing |
+| `apps/api/app/jobs/alerting.py` | Alerts about streaming jobs |
+| `apps/api/app/jobs/reviews.py` | Which version may run |
+| `apps/api/app/jobs/cleanup.py` | Deletes saved state that nobody goes back to |
 | `apps/api/app/jobs/status.py` | The words for how a deployment is doing |
 | `apps/api/app/jobs/statements.py` | From a version to the statements and settings for Flink |
 | `apps/api/app/jobs/plan.py` | Columns of a query, and whether it fits its table |
@@ -62,6 +74,8 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/app/users/passwords.py` | Hashes and checks passwords |
 | `apps/api/app/users/sessions.py` | Sign-in sessions |
 | `apps/api/app/users/first_admin.py` | Creates the first person from the settings |
+| `apps/api/app/users/roles.py` | What each role may do |
+| `apps/api/app/users/attempts.py` | Slows down whoever guesses passwords |
 | `apps/api/app/connections/secrets.py` | Encrypts passwords |
 | `apps/api/app/connections/jdbc.py` | The address of a database for Flink |
 | `apps/api/app/connections/types.py` | From types of a database to types of Flink |
@@ -71,11 +85,15 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/app/batch/tasks.py` | Checks the graph; puts the period into the SQL |
 | `apps/api/app/batch/store.py` | Reads and writes jobs, versions and runs |
 | `apps/api/app/batch/runner.py` | Starts, watches and repeats tasks, all the time |
+| `apps/api/app/operations/audit.py` | Writes down who did what |
+| `apps/api/app/operations/alerts.py` | Saves alerts, and sends them to webhooks |
+| `apps/api/app/operations/sampler.py` | Takes the numbers of running jobs |
 | `apps/api/migrations/env.py` | Runs migrations (Alembic) |
 | `apps/api/migrations/script.py.mako` | The template of a new migration |
 | `apps/api/migrations/versions/0001_live_sql.py` | Users, tables, worksheets, history |
 | `apps/api/migrations/versions/0002_streaming_jobs.py` | Jobs, versions, deployments, tables with a key |
 | `apps/api/migrations/versions/0003_batch_jobs.py` | Connections, batch jobs, runs |
+| `apps/api/migrations/versions/0004_operations.py` | Roles, teams, reviews, audit log, alerts, samples |
 | `apps/api/tests/conftest.py` | The server with a real Postgres and a stand-in for Flink |
 | `apps/api/tests/fake_gateway.py` | The stand-in for the SQL Gateway |
 | `apps/api/tests/fake_cluster.py` | The stand-in for the JobManager |
@@ -93,6 +111,9 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/tests/test_schedule.py` | Schedules, time zones, periods |
 | `apps/api/tests/test_connections.py` | Connections, and passwords that never come back |
 | `apps/api/tests/test_batch.py` | Order, retries, skips, cancel, past days, jobs after jobs |
+| `apps/api/tests/test_roles.py` | Every route with every role; teams; people; passwords |
+| `apps/api/tests/test_reviews.py` | What waits cannot run |
+| `apps/api/tests/test_operations.py` | Audit log, alerts, numbers, old state |
 
 ## The web app
 
@@ -116,7 +137,8 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/src/brand.ts` | The product's name |
 | `apps/web/src/api.ts` | The only file that calls the API |
 | `apps/web/src/types.ts` | What the API sends and takes |
-| `apps/web/src/auth.tsx` | Who is signed in |
+| `apps/web/src/types.operations.ts` | The same, for those who look after the platform |
+| `apps/web/src/auth.tsx` | Who is signed in, and what they may do |
 | `apps/web/src/theme.ts` | Light or dark |
 | `apps/web/src/format.ts` | Dates, times and values in words |
 | `apps/web/src/vite-env.d.ts` | Types of the build tool |
@@ -131,6 +153,11 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/src/components/ErrorBoundary.tsx` | Keeps the menu when a page fails |
 | `apps/web/src/components/SqlEditor.tsx` | The SQL editor: names while typing, mistakes underlined |
 | `apps/web/src/components/editorTheme.ts` | The look of the editor |
+| `apps/web/src/components/PasswordDialog.tsx` | Changes the own password |
+| `apps/web/src/components/ReviewState.tsx` | Why a version may not run yet |
+| `apps/web/src/components/TeamInput.tsx` | A team, with the ones that are there |
+| `apps/web/src/components/LineChart.tsx` | Lines over time, with a table of the same numbers |
+| `apps/web/src/components/chartScale.ts` | The grid and the paths of a chart |
 | `apps/web/src/pages/SignInPage.tsx` | Sign in |
 | `apps/web/src/pages/HistoryPage.tsx` | Query history |
 | `apps/web/src/pages/jobs/JobsPage.tsx` | The list of jobs |
@@ -139,6 +166,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/src/pages/jobs/Versions.tsx` | The versions with their SQL |
 | `apps/web/src/pages/jobs/Deployments.tsx` | Every time the job was started |
 | `apps/web/src/pages/jobs/JobLog.tsx` | The log |
+| `apps/web/src/pages/jobs/Metrics.tsx` | The charts of a job |
 | `apps/web/src/pages/jobs/DeployDialog.tsx` | Which version, and from which state |
 | `apps/web/src/pages/jobs/JobFormPage.tsx` | The page to make a job or a version |
 | `apps/web/src/pages/jobs/JobForm.tsx` | Its form |
@@ -176,6 +204,14 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/src/pages/batch/RunsTable.tsx` | The runs of a job |
 | `apps/web/src/pages/batch/RunDialog.tsx` | Run now, or for past days |
 | `apps/web/src/pages/batch/RunPage.tsx` | One run: its graph, and one task with SQL and log |
+| `apps/web/src/pages/operations/OperationsPage.tsx` | Clusters, jobs with a problem, alerts |
+| `apps/web/src/pages/operations/ReviewsPage.tsx` | What waits for an admin |
+| `apps/web/src/pages/operations/diff.ts` | What is different between two texts |
+| `apps/web/src/pages/operations/AuditPage.tsx` | The audit log |
+| `apps/web/src/pages/operations/AlertChannelsPage.tsx` | Where alerts are sent |
+| `apps/web/src/pages/people/PeoplePage.tsx` | The list of people |
+| `apps/web/src/pages/people/PersonDialog.tsx` | Adds or changes one |
+| `apps/web/src/pages/people/roles.ts` | The roles in words |
 | `apps/web/src/styles/tokens.css` | Colors, fonts, spaces; light and dark |
 | `apps/web/src/styles/base.css` | Basic elements, page header, focus |
 | `apps/web/src/styles/shell.css` | The menu and the main area |
@@ -190,6 +226,8 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/src/styles/worksheets.css` | The worksheet page |
 | `apps/web/src/styles/tables.css` | The table pages |
 | `apps/web/src/styles/batch.css` | The batch pages |
+| `apps/web/src/styles/charts.css` | Charts |
+| `apps/web/src/styles/operations.css` | Operations, reviews, audit log |
 | `apps/web/e2e/setup.ts` | Signs in, and starts with an empty platform |
 | `apps/web/e2e/helpers.ts` | What several browser tests need |
 | `apps/web/e2e/sign-in.spec.ts` | Sign in and out |
@@ -200,6 +238,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/e2e/screenshots.spec.ts` | Takes the pictures of the docs |
 | `apps/web/e2e/connections.spec.ts` | Connect a database and query it |
 | `apps/web/e2e/batch.spec.ts` | A batch job that fails, is repaired, and has a follower |
+| `apps/web/e2e/operations.spec.ts` | Roles and reviews with three people; operations; channels |
 
 ## Infrastructure
 
@@ -208,7 +247,8 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `infrastructure/README.md` | What each folder is for |
 | `infrastructure/flink/Dockerfile` | One image for every Flink process: Flink, the connectors for Kafka, MySQL and SQL Server, S3 and Azure storage |
 | `infrastructure/flink/shared.yaml` | Flink settings that are the same everywhere |
-| `infrastructure/master/docker-compose.yml` | The master: ZooKeeper, a JobManager and SQL Gateway for each cluster, the web app, the API and Postgres |
+| `infrastructure/master/docker-compose.yml` | The master: ZooKeeper, a JobManager and SQL Gateway for each cluster, the web app, the API, Postgres and its backups |
+| `infrastructure/master/backup.sh` | Backs up the platform's database every day, and puts a backup back |
 | `infrastructure/worker/docker-compose.yml` | A worker: a TaskManager for each cluster |
 
 ## The local cluster
@@ -233,6 +273,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `tests/cluster/http.py` | JSON over HTTP, and "wait until" |
 | `tests/cluster/machines.py` | Start, stop and kill the local machines |
 | `tests/cluster/test_live_sql.py` | A live query reads Kafka and does not use the jobs cluster |
+| `tests/cluster/test_backup.py` | A lost table comes back from a backup |
 | `tests/cluster/test_recovery.py` | A job survives a killed worker and a killed JobManager |
 | `tests/cluster/test_scaling.py` | A third worker joins by itself |
 

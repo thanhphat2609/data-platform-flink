@@ -16,6 +16,8 @@
   --color-destructive: #dc2626;
   --color-on-destructive: #ffffff;
   --color-ring: #0b6e78;
+  --chart-1: #0088a3;
+  --chart-2: #c2570c;
   --font-heading: Inter, system-ui, "Segoe UI", Roboto, sans-serif;
   --font-body: Inter, system-ui, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -55,6 +57,8 @@
   --color-muted-foreground: #a1a1aa;
   --color-border: #303036;
   --color-ring: #4fc3cf;
+  --chart-1: #1f9aa8;
+  --chart-2: #c97a08;
   --color-destructive: #f87171;
   --color-on-destructive: #18181b;
   --status-success: #4ade80;

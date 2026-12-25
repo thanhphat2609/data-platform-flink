@@ -1,5 +1,6 @@
 import { Play, Server, Square, Workflow } from "lucide-react";
 import { api, type ReadFrom } from "../../api";
+import { useMay } from "../../auth";
 import { ReadFromSelect } from "../../components/ReadFromSelect";
 import { useLoad } from "../../components/ui";
 import { plural } from "../../format";
@@ -31,6 +32,7 @@ interface Props {
 }
 
 export function RunBar({ from, onFrom, active, busy, selected, onRun, onStop, onSaveAsJob }: Props) {
+  const { build } = useMay();
   return (
     <div className="run-bar">
       <button className="btn btn--primary" type="button" disabled={busy} title={`${MOD} + Enter`} onClick={onRun}>
@@ -42,10 +44,12 @@ export function RunBar({ from, onFrom, active, busy, selected, onRun, onStop, on
         Stop
       </button>
       <ReadFromSelect label="Read from" value={from} onChange={onFrom} />
-      <button className="btn btn--ghost" type="button" onClick={onSaveAsJob}>
-        <Workflow size={14} aria-hidden="true" />
-        Save as job
-      </button>
+      {build && (
+        <button className="btn btn--ghost" type="button" onClick={onSaveAsJob}>
+          <Workflow size={14} aria-hidden="true" />
+          Save as job
+        </button>
+      )}
       <ClusterChip />
     </div>
   );
