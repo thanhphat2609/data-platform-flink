@@ -36,7 +36,7 @@ def last_words(db: Session, job_id: str, version: int) -> str | None:
 
 
 def words(trial: Trial) -> str:
-    if trial.result is None:
+    if trial.result is None or trial.ended_at is None:
         return trial.note
     state = {True: ". It goes on from the saved state", False: ". It does not go on from the saved state"}
     return _difference(trial) + (state[trial.state_fits] if trial.state_fits is not None else "")
@@ -47,6 +47,8 @@ def _difference(trial: Trial) -> str:
     rows = f"{result['rows']:,} row{'' if result['rows'] == 1 else 's'}"
     if trial.against is None:
         return f"It makes {rows}. There is no other version to compare with"
+    if not (result["rows"] or result["missing"]):
+        return "Neither version makes any row. Test it with a longer time"
     parts = {"changed": "changed", "missing": "missing", "added": "new"}
     found = [f"{result[name]:,} {word}" for name, word in parts.items() if result[name]]
     if not found:

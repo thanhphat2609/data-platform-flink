@@ -22,6 +22,18 @@ Open the job, then **Metrics**: the last hour, day or week.
 
 A line has a hole where the job did not run. The numbers are taken once a minute, only of streaming jobs, and kept for 7 days.
 
+## The size of jobs
+
+*Operations → Size of jobs* lists running jobs that should be larger or smaller. The rules are simple, on the numbers of the last day:
+
+| Advice | When |
+|---|---|
+| Too small | It is more than a minute behind and over 80 % busy; or it keeps up, but is over 80 % busy |
+| Look at it | It is behind, but not busy. More slots do not help: the place it writes to may be slow, or most of the work is about one key |
+| Too large | In a whole day it was hardly ever more than 25 % busy, and it uses more than one slot |
+
+Nothing is changed by itself: a new size is a new version, made by the team of the job.
+
 ## Alerts
 
 A message is sent when

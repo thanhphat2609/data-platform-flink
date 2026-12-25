@@ -26,7 +26,7 @@ from ..jobs.status import FAILED, FINISHED, RUNNING, STOPPED, STOPPING
 from ..tables.ddl import Ddl, Stretch
 from ..tables.topics import KafkaDown, Topics
 from .compare import Results, alone, compare
-from .work import NotTestable, Side, side, topics_of
+from .work import NotTestable, Side, side, topics_of, topics_read
 
 log = logging.getLogger(__name__)
 NO_STATE = "There is no saved state yet"
@@ -87,8 +87,11 @@ class Tester:
 
     async def _test(self, trial_id: str) -> None:
         with self._sessions() as db:
+            read = topics_read(db, db.get_one(Trial, trial_id))
+        ends = await asyncio.to_thread(self._topics.ends, read)
+        with self._sessions() as db:
             trial = db.get_one(Trial, trial_id)
-            stretch = Stretch.until_now(trial.read_from)
+            stretch = Stretch.until_now(trial.read_from, ends)
             old_topic, new_topic = topics_of(trial_id)
             new = side(db, self._ddl, trial, trial.version, new_topic, stretch)
             old = side(db, self._ddl, trial, trial.against, old_topic, stretch) if trial.against else None

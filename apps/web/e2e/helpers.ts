@@ -61,3 +61,7 @@ export async function addShop(request: APIRequestContext) {
     expect([201, 409]).toContain((await post("/tables", table)).status());
   }
 }
+
+/** Send something to the API, and give its answer. */
+export const poster = (request: APIRequestContext) => async (path: string, data: object) =>
+  (await request.post(`/api/v1${path}`, { headers, data })).json();

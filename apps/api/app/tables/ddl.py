@@ -23,14 +23,18 @@ Use = Literal["live", "stream", "batch"]
 
 @dataclass(frozen=True)
 class Stretch:
-    """A part of the time, so that two jobs read exactly the same messages, and end. In milliseconds."""
+    """A part of the input, so that two jobs read exactly the same, and end.
 
-    start: int | None  # None: from the oldest message
-    end: int
+    A topic ends at a fixed place, not at a time: a message can arrive later than its time says.
+    """
+
+    start: int | None  # in milliseconds. None: from the oldest message
+    end: int  # in milliseconds, for the version of a table in the lake
+    ends: dict[str, dict[int, int]]  # topic → partition → the first message that is not read any more
 
     @classmethod
-    def until_now(cls, read_from: ReadFrom) -> "Stretch":
-        return cls(_since(read_from), int(time.time() * 1000))
+    def until_now(cls, read_from: ReadFrom, ends: dict[str, dict[int, int]]) -> "Stretch":
+        return cls(_since(read_from), int(time.time() * 1000), ends)
 
 
 _BACK = {"15m": 15 * 60, "1h": 3600, "24h": 24 * 3600}
@@ -147,5 +151,10 @@ def _start(since: int | None, latest: bool = False) -> dict[str, str]:
 
 
 def _part(table: StreamTable, stretch: Stretch) -> dict[str, str]:
-    end = {"scan.bounded.mode": "timestamp", "scan.bounded.timestamp-millis": str(stretch.end)}
-    return {**({} if table.key_columns else _start(stretch.start)), **end}
+    places = stretch.ends[table.topic or ""].items()
+    end = ";".join(f"partition:{partition},offset:{offset}" for partition, offset in places)
+    return {
+        **({} if table.key_columns else _start(stretch.start)),
+        "scan.bounded.mode": "specific-offsets",
+        "scan.bounded.specific-offsets": end,
+    }

@@ -40,6 +40,16 @@ def flink_name(trial: Trial, job: Job, number: int) -> str:
     return f"test of {job.name} v{number} [{trial.id}]"
 
 
+def topics_read(db: Session, trial: Trial) -> set[str]:
+    """By both versions."""
+    found = set()
+    for number in filter(None, (trial.version, trial.against)):
+        version = db.get_one(JobVersion, (trial.job_id, number))
+        tables = store.tables_of(db, query_of(version), version.output)
+        found |= {table.topic for table in tables if table.topic and table.name != version.output}
+    return found
+
+
 def side(db: Session, ddl: Ddl, trial: Trial, number: int, topic: str, stretch: Stretch) -> Side:
     job, version = db.get_one(Job, trial.job_id), db.get_one(JobVersion, (trial.job_id, number))
     query = query_of(version)

@@ -60,6 +60,9 @@ class FakeTopics:
     old: list[Message] = field(default_factory=lambda: [message(city="Hue")])
     new: list[Message] | None = field(default_factory=lambda: [message(city="Hue")])
 
+    def ends(self, topics: set[str]) -> dict[str, dict[int, int]]:
+        return {topic: {0: 7} for topic in topics}
+
     def create(self, topic: str, *_: object) -> None:
         self.there.add(topic)
 
@@ -114,7 +117,7 @@ def test_a_test_changes_nothing_of_the_job(
     outputs = [one for one in gateway.statements if one.startswith("CREATE TEMPORARY TABLE `totals`")]
     assert len(outputs) == 3
     assert all("'topic' = 'data-platform-flink-test-" in one for one in outputs), "never the real one"
-    [read] = {one for one in gateway.statements if "`orders` (" in one and "scan.bounded.timestamp-millis" in one}
+    [read] = {one for one in gateway.statements if "`orders` (" in one and "partition:0,offset:7" in one}
     assert "'scan.startup.timestamp-millis'" in read, "both versions read exactly the same"
     [now] = cluster.running()
     assert now.name == f"Totals v1 [{running['deployment']['id']}]"
@@ -131,6 +134,11 @@ def test_differences_are_shown(client: TestClient, topics: FakeTopics, running: 
     trial = try_out(client, running)
     assert trial["words"].startswith("1 row. Compared with version 1: 1 missing, 1 new.")
     assert {"old": None, "new": {"city": "HUE"}} in trial["result"]["examples"]
+
+
+def test_no_rows_at_all_prove_nothing(client: TestClient, topics: FakeTopics, running: dict) -> None:
+    topics.old = topics.new = []
+    assert try_out(client, running)["words"].startswith("Neither version makes any row")
 
 
 def test_a_version_that_fails_says_why(client: TestClient, cluster: FakeCluster, running: dict) -> None:

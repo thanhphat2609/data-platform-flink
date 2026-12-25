@@ -41,18 +41,31 @@ class Topics:
             messages = consumer.consume(expected, timeout=_WAIT) if expected else []
             return [message.value() for message in messages if not message.error() and message.value()]
 
+    def ends(self, topics: set[str]) -> dict[str, dict[int, int]]:
+        """Where the next message of each partition of each topic will be."""
+        with self._consumer() as consumer:
+            return {
+                topic: {
+                    number: consumer.get_watermark_offsets(TopicPartition(topic, number), timeout=_WAIT)[1]
+                    for number in consumer.list_topics(topic, timeout=_WAIT).topics[topic].partitions
+                }
+                for topic in topics
+            }
+
     def create(self, topic: str, partitions: int, replication: int, latest_only: bool) -> None:
         """`latest_only`: Kafka may drop a message when a newer one has the same key."""
         config = {"cleanup.policy": "compact"} if latest_only else {}
         new = NewTopic(topic, num_partitions=partitions, replication_factor=replication, config=config)
+        admin = self._admin()  # as long as it is waited for, or Kafka's client gives up
         try:
-            self._admin().create_topics([new], request_timeout=_WAIT)[topic].result(_WAIT * 2)
+            admin.create_topics([new], request_timeout=_WAIT)[topic].result(_WAIT * 2)
         except KafkaException as error:
             raise KafkaDown(f"Kafka could not create the topic: {error.args[0].str()}") from error
 
     def delete(self, topics: list[str]) -> None:
         """A topic that is not there is fine."""
-        for deleted in self._admin().delete_topics(topics, request_timeout=_WAIT).values():
+        admin = self._admin()
+        for deleted in admin.delete_topics(topics, request_timeout=_WAIT).values():
             try:
                 deleted.result(_WAIT * 2)
             except KafkaException as error:

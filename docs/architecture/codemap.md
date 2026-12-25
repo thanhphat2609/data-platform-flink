@@ -38,6 +38,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/app/api/queries.py` | Live queries: check, run, read, stop, history |
 | `apps/api/app/api/jobs.py` | Jobs and their versions |
 | `apps/api/app/api/job_actions.py` | Deploy, stop, log |
+| `apps/api/app/api/trials.py` | Test a version, stop a test, and what tests have shown |
 | `apps/api/app/api/functions.py` | Python functions: make, change, try |
 | `apps/api/app/api/cluster.py` | Workers and free slots of each cluster |
 | `apps/api/app/api/connections.py` | Connections to databases, and what is in them |
@@ -50,9 +51,11 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/app/api/alerts.py` | Alerts and their channels |
 | `apps/api/app/api/audit.py` | Who changed what |
 | `apps/api/app/api/health.py` | The numbers of a job over time; what needs attention |
+| `apps/api/app/api/advice.py` | Which jobs are too small or too large |
 | `apps/api/app/db/base.py` | What all tables of the platform's own database share |
 | `apps/api/app/db/models.py` | People, tables, worksheets, jobs and runs |
 | `apps/api/app/db/operations.py` | Audit log, alerts, samples of jobs, unused state |
+| `apps/api/app/db/trials.py` | Tests of versions |
 | `apps/api/app/db/functions.py` | Python functions and their versions |
 | `apps/api/app/db/ingestion.py` | Copies, and how their source was |
 | `apps/api/app/db/lake.py` | Sizes of the tables of the lake, and the work on them |
@@ -76,6 +79,10 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/app/functions/store.py` | Versions of functions; which ones a query calls |
 | `apps/api/app/jobs/store.py` | Reads and writes jobs, versions and deployments |
 | `apps/api/app/jobs/logs.py` | The log lines of one job |
+| `apps/api/app/trials/tester.py` | Runs a test beside the job, and cleans up after it |
+| `apps/api/app/trials/work.py` | What a test sends to Flink, with a topic of its own for the results |
+| `apps/api/app/trials/compare.py` | What is different between the results of two versions |
+| `apps/api/app/trials/store.py` | Finds tests, and says in a sentence what they have shown |
 | `apps/api/app/queries/runner.py` | Runs live queries with their limits, and keeps the rows |
 | `apps/api/app/queries/changelog.py` | Turns Flink's changes into the rows as they are now |
 | `apps/api/app/tables/ddl.py` | From a saved table to `CREATE TABLE` |
@@ -114,6 +121,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/app/operations/audit.py` | Writes down who did what |
 | `apps/api/app/operations/alerts.py` | Saves alerts, and sends them to webhooks |
 | `apps/api/app/operations/sampler.py` | Takes the numbers of running jobs |
+| `apps/api/app/operations/advice.py` | The rules for the size of a job |
 | `apps/api/migrations/env.py` | Runs migrations (Alembic) |
 | `apps/api/migrations/script.py.mako` | The template of a new migration |
 | `apps/api/migrations/versions/0001_live_sql.py` | Users, tables, worksheets, history |
@@ -123,6 +131,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/migrations/versions/0005_python.py` | Functions; Python in jobs; the cluster of a deployment |
 | `apps/api/migrations/versions/0006_lake.py` | Tables of the lake, copies, and a place for the catalog |
 | `apps/api/migrations/versions/0007_maintenance.py` | Sizes of the tables of the lake, and the work on them |
+| `apps/api/migrations/versions/0008_trials.py` | Tests of versions |
 | `apps/api/tests/conftest.py` | The server with a real Postgres and a stand-in for Flink |
 | `apps/api/tests/fake_gateway.py` | The stand-in for the SQL Gateway |
 | `apps/api/tests/fake_cluster.py` | The stand-in for the JobManager |
@@ -132,6 +141,8 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/api/tests/test_changelog.py` | Changed and deleted rows |
 | `apps/api/tests/test_ddl.py` | `CREATE TABLE`, and types that try to break out of it |
 | `apps/api/tests/test_deployments.py` | Deploy, go back, stop, crash, log |
+| `apps/api/tests/test_trials.py` | A version is tested, and the job does not notice |
+| `apps/api/tests/test_advice.py` | The rules for the size of a job |
 | `apps/api/tests/test_infer.py` | Guessing types |
 | `apps/api/tests/test_jobs.py` | Jobs and versions, checks, tables for results |
 | `apps/api/tests/test_queries.py` | Rows, stop, limits, errors |
@@ -217,6 +228,10 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/src/pages/jobs/JobLog.tsx` | The log |
 | `apps/web/src/pages/jobs/Metrics.tsx` | The charts of a job |
 | `apps/web/src/pages/jobs/DeployDialog.tsx` | Which version, and from which state |
+| `apps/web/src/pages/jobs/TestDialog.tsx` | Starts a test of a version |
+| `apps/web/src/pages/jobs/Trials.tsx` | The tests of a job |
+| `apps/web/src/pages/jobs/Difference.tsx` | The rows that two versions do not agree on |
+| `apps/web/src/pages/jobs/SizeAdvice.tsx` | Is this job too small or too large |
 | `apps/web/src/pages/jobs/JobFormPage.tsx` | The page to make a job or a version |
 | `apps/web/src/pages/jobs/JobForm.tsx` | Its form |
 | `apps/web/src/pages/jobs/NewOutput.tsx` | Makes a table for the results of a query |
@@ -267,6 +282,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/src/pages/batch/RunDialog.tsx` | Run now, or for past days |
 | `apps/web/src/pages/batch/RunPage.tsx` | One run: its graph, and one task with SQL and log |
 | `apps/web/src/pages/operations/OperationsPage.tsx` | Clusters, jobs with a problem, alerts |
+| `apps/web/src/pages/operations/JobSizes.tsx` | Jobs that need another size |
 | `apps/web/src/pages/operations/ReviewsPage.tsx` | What waits for an admin |
 | `apps/web/src/pages/operations/diff.ts` | What is different between two texts |
 | `apps/web/src/pages/operations/AuditPage.tsx` | The audit log |
@@ -285,6 +301,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/src/styles/sign-in.css` | The sign-in page |
 | `apps/web/src/styles/tabs.css` | Tabs |
 | `apps/web/src/styles/jobs.css` | The job pages |
+| `apps/web/src/styles/trials.css` | Tests of versions, and advice |
 | `apps/web/src/styles/worksheets.css` | The worksheet page |
 | `apps/web/src/styles/tables.css` | The table pages |
 | `apps/web/src/styles/batch.css` | The batch pages |
@@ -297,6 +314,7 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/e2e/tables.spec.ts` | Add, change and delete a table |
 | `apps/web/e2e/worksheets.spec.ts` | Run, stop, limits, mistakes, saving |
 | `apps/web/e2e/jobs.spec.ts` | From a worksheet to a job that is changed and goes back by itself |
+| `apps/web/e2e/trials.spec.ts` | Test versions beside a job that runs; advice about its size |
 | `apps/web/e2e/python.spec.ts` | A function in a job, and a whole job in Python |
 | `apps/web/e2e/layout.spec.ts` | Phone width, dialogs with the keyboard |
 | `apps/web/e2e/screenshots.spec.ts` | Takes the pictures of the docs |
