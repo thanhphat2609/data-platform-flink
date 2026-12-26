@@ -26,6 +26,8 @@ SELECT city, COUNT(*) AS orders, SUM(amount) AS amount FROM orders GROUP BY city
 
 The numbers change while orders come in. More: [live SQL](../guides/live-sql.md).
 
+Next: [the demo](../guides/demo.md) goes through everything, step by step.
+
 To try [batch jobs](../guides/batch-jobs.md), add the sample database as a [connection](../guides/connections.md): MySQL, server `mysql`, database `shop`, user `platform`, password `local-only`, certificate **Trust any**.
 
 Prefer a terminal? `make sql` opens Flink's own SQL prompt, with the table `orders` ready. There `Q` stops a query and `quit;` leaves.

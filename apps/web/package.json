@@ -10,7 +10,8 @@
     "format": "prettier --write src e2e *.ts",
     "lint": "prettier --check src e2e *.ts",
     "e2e": "playwright test",
-    "screenshots": "SCREENSHOTS=1 playwright test screenshots"
+    "screenshots": "SCREENSHOTS=1 playwright test screenshots",
+    "demo": "DEMO=1 playwright test demo.spec"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

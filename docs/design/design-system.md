@@ -25,6 +25,6 @@ A calm, dense tool for long working days. It looks like the SQL tools that peopl
 | Shared parts | `apps/web/src/components` |
 | Icons | [Lucide](https://lucide.dev), 14 or 16 px |
 
-A class or token that nothing uses fails CI (`scripts/check_styles.py`). After a change of the look, run `make screenshots`.
+A class or token that nothing uses fails CI (`scripts/check_styles.py`). After a change of the look, run `make screenshots` and `make demo`.
 
 The look comes from [data-platform-dbtcore-ui](https://github.com/thanhphat2609/data-platform-dbtcore-ui), so both tools feel the same. The rules for access and forms were checked against the guidelines of [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill).

@@ -23,6 +23,8 @@ Open http://localhost:8080 and sign in with `admin@example.com` and `local-only-
 SELECT city, COUNT(*) AS orders, SUM(amount) AS amount FROM orders GROUP BY city
 ```
 
+**New here? [The demo](docs/guides/demo.md) goes through everything, step by step.**
+
 More: [run it on your computer](docs/getting-started/local.md), [live SQL](docs/guides/live-sql.md), [streaming jobs](docs/guides/streaming-jobs.md), [batch jobs](docs/guides/batch-jobs.md), [the lake](docs/guides/lake.md), [Python](docs/guides/python.md), [people and reviews](docs/guides/teams.md), [operations](docs/guides/operations.md).
 
 ## How it fits together
