@@ -310,6 +310,9 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/e2e/python.spec.ts` | A function in a job, and a whole job in Python |
 | `apps/web/e2e/layout.spec.ts` | Phone width, dialogs with the keyboard |
 | `apps/web/e2e/screenshots.spec.ts` | Takes the pictures of the docs |
+| `apps/web/e2e/demo.spec.ts` | Does the steps of `docs/guides/demo.md`, and films them |
+| `apps/web/e2e/demo.parts.ts` | The SQL of the demo, and what it presses again and again |
+| `apps/web/e2e/camera.ts` | The recorder of the demo: chapters, captions, pictures |
 | `apps/web/e2e/connections.spec.ts` | Connect a database and query it |
 | `apps/web/e2e/lake.spec.ts` | The files of a table are merged and cleaned |
 | `apps/web/e2e/batch.spec.ts` | A batch job that fails, is repaired, and has a follower |
@@ -363,4 +366,5 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 |---|---|
 | `scripts/check_structure.py` | File size, line length, and this list |
 | `scripts/check_styles.py` | No unused CSS class or token; colors only in tokens.css |
+| `scripts/demo_film.py` | Makes demo.mp4 from the recording: short waits, chapters |
 | `scripts/test-api.sh` | Runs the API's tests with a Postgres of their own |
