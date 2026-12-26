@@ -43,7 +43,7 @@ def main() -> None:
         for number, (start, end, speed) in enumerate(pieces)
     ]
     joined = "".join(f"[p{number}]" for number in range(len(pieces)))
-    graph = ";".join([*cuts, f"{joined}concat=n={len(pieces)},fps=30,format=yuv420p[film]"])
+    graph = ";".join([*cuts, f"{joined}concat=n={len(pieces)},crop=1920:1080:0:0,fps=30,format=yuv420p[film]"])
     command = ["ffmpeg", "-y", "-loglevel", "error", "-i", "demo.webm", "-i", "chapters.txt"]
     command += ["-filter_complex", graph, "-map", "[film]", "-map_metadata", "1", "-map_chapters", "1"]
     command += ["-c:v", "libx264", "-crf", "24", "-preset", "medium", "-movflags", "+faststart", "demo.mp4"]

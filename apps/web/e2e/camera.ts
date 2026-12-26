@@ -4,8 +4,14 @@ import type { Page } from "@playwright/test";
 import { editor } from "./helpers";
 
 const FILM = "test-results/demo";
-const CAPTION = `position:fixed;left:50%;bottom:28px;transform:translateX(-50%);max-width:900px;padding:12px 22px;
-  border-radius:10px;background:rgba(15,23,42,.94);color:#fff;font:500 19px/1.4 system-ui,sans-serif;text-align:center`;
+// The recorder writes "Click getByRole(...)" at the bottom, very small. scripts/demo_film.py cuts that strip off.
+const STRIP = 32;
+const CAPTION = `position:fixed;left:0;right:0;bottom:${STRIP + 24}px;margin:auto;width:fit-content;max-width:900px;
+  padding:12px 22px;border-radius:10px;background:rgba(15,23,42,.94);color:#fff;text-align:center;
+  font:500 19px/1.4 system-ui,sans-serif`;
+
+/** The recorder takes the size of the window. With this one the film is 1920 wide, and sharp. */
+export const WINDOW = [`--window-size=1280,${720 + STRIP}`, "--force-device-scale-factor=1.5"];
 
 export class Camera {
   private started = 0;
@@ -18,11 +24,11 @@ export class Camera {
     mkdirSync(FILM, { recursive: true });
     await this.page.screencast.start({
       path: `${FILM}/demo.webm`,
-      size: { width: 1920, height: 1080 },
+      size: { width: 1920, height: 1.5 * (720 + STRIP) },
       quality: 95,
     });
     this.started = Date.now();
-    await this.page.screencast.showActions({ duration: 700, fontSize: 0 }); // only the pointer, not the names
+    await this.page.screencast.showActions({ duration: 700, fontSize: 1, position: "bottom-right" });
   }
 
   async chapter(title: string, description: string) {
@@ -58,7 +64,8 @@ export class Camera {
   }
 
   async picture(name: string) {
-    await this.page.screenshot({ path: `../../docs/images/demo/${name}.png` });
+    const clip = { x: 0, y: 0, width: 1280, height: 720 };
+    await this.page.screenshot({ path: `../../docs/images/demo/${name}.png`, clip });
   }
 
   async stop() {

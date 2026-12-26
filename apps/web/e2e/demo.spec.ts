@@ -1,6 +1,6 @@
 // The steps of docs/guides/demo.md, on an empty platform: make demo
 import { expect, test } from "@playwright/test";
-import { Camera } from "./camera";
+import { Camera, WINDOW } from "./camera";
 import {
   ADMIN,
   MAI,
@@ -28,9 +28,7 @@ import {
 import { rows, run, SHOP, stop, write } from "./helpers";
 
 test.skip(!process.env.DEMO, "only for make demo");
-// The recorder takes the size of the window. This way a page of 1280 x 720 gives a sharp film of 1920 x 1080.
-const args = ["--window-size=1280,720", "--force-device-scale-factor=1.5"];
-test.use({ viewport: null, launchOptions: { args }, storageState: { cookies: [], origins: [] } });
+test.use({ viewport: null, launchOptions: { args: WINDOW }, storageState: { cookies: [], origins: [] } });
 
 test("the demo", async ({ page }) => {
   test.setTimeout(1_200_000);
@@ -166,7 +164,7 @@ test("the demo", async ({ page }) => {
     await expect(page.getByRole("heading", { name: "Keep all orders" })).toBeVisible();
     await deploy(page, 1);
     await film.wait(() => runs(page));
-    await ask(page, film, "Orders in the lake", "SELECT COUNT(*) FROM lake_orders", 1);
+    await ask(page, film, "Orders in the lake", "SELECT COUNT(*) AS orders FROM lake_orders", 1);
     await film.say("Every order is in the lake now, and new ones follow all the time.");
   });
 
@@ -183,8 +181,8 @@ test("the demo", async ({ page }) => {
     await expect(page.getByRole("heading", { name: "Copy customers" })).toBeVisible();
     await film.say("It runs every day by itself. We do not wait: Run now.");
     await runNow(page, film);
-    await ask(page, film, "Copy of customers", "SELECT COUNT(*) FROM lake_customers", 1);
-    await film.say("All 500 customers are in the lake, also after a second run.");
+    await ask(page, film, "Copy of customers", "SELECT COUNT(*) AS customers FROM lake_customers", 1);
+    await film.say("All 500 customers are in the lake.");
   });
 
   await test.step("tasks", async () => {
@@ -246,9 +244,10 @@ test("the demo", async ({ page }) => {
     await film.say("Mai is an editor. Editors make jobs, and change those of their own team.");
     await page.getByRole("dialog").getByRole("button", { name: "Add" }).click();
     await expect(page.getByRole("row", { name: /Mai/ })).toBeVisible();
+    await menu(page, "Worksheets").click(); // where the next person starts
     await page.getByRole("button", { name: /^Sign out/ }).click();
-    await film.say("Now we are Mai.");
     await signIn(page, MAI);
+    await film.say("Now we are Mai. People and reviews are only for admins, so they are not in the menu.");
     await openJob(page, "Orders per city");
     await page.getByRole("link", { name: "Edit" }).click();
     await film.type(PER_CITY.replace("\nGROUP", "\nWHERE status = 'delivered'\nGROUP"));
@@ -285,11 +284,12 @@ test("the demo", async ({ page }) => {
     await menu(page, "Lake").click();
     await button(page, "lake_orders").click();
     await button(page, "Merge files now").click();
-    const line = page
+    // The platform may have merged them by itself just before.
+    const mine = page
       .getByRole("dialog")
-      .getByRole("row", { name: /Merge files/ })
+      .getByRole("row", { name: /Merge files.*admin@/ })
       .first();
-    await film.wait(() => expect(line).toContainText("Succeeded", { timeout: 90_000 }));
+    await film.wait(() => expect(mine).toContainText("Succeeded", { timeout: 90_000 }));
     await film.say("Many small files become few large ones. The platform also does this by itself.");
     await film.picture("lake");
     await page.keyboard.press("Escape");

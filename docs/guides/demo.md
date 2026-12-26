@@ -153,7 +153,7 @@ SELECT * FROM orders
 After about 30 seconds, ask in a worksheet:
 
 ```sql
-SELECT COUNT(*) FROM lake_orders
+SELECT COUNT(*) AS orders FROM lake_orders
 ```
 
 **You see** one number, and the query ends. A table of the lake is read as it is now.
