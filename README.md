@@ -4,10 +4,14 @@ A self-service data platform for Apache Flink: explore Kafka with live SQL, turn
 
 > **Status: milestone 9 of 9, real machines on Azure.** You can explore Kafka topics and database tables with SQL in the browser, copy them into Iceberg tables that stay up to date, turn a query into a job that always runs, build scheduled jobs with several tasks, add Python where SQL is not enough, and work in teams, with reviews, alerts and charts. The whole demo ran on three Azure VMs. **Not tested:** SQL Server, and a third worker on real VMs. See the [roadmap](docs/roadmap.md).
 
+**▶ [Watch the demo on YouTube](https://youtu.be/VkEmBtmvldc)** (10 minutes): every feature, step by step, on three Azure VMs.
+
+<a href="https://youtu.be/VkEmBtmvldc">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/worksheet-dark.png">
   <img alt="A worksheet: tables at the left, SQL at the right, and below it four rows that change while orders come in" src="docs/images/worksheet-light.png">
 </picture>
+</a>
 
 ## Try it
 

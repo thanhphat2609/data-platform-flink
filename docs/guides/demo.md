@@ -2,6 +2,8 @@
 
 One walk through the whole platform: from a Kafka topic to a tested job, a daily copy and a reviewed change. It takes about 40 minutes. You need nothing but the platform on your computer.
 
+Prefer to watch? [The film on YouTube](https://youtu.be/VkEmBtmvldc) shows steps 1 to 13 on three Azure VMs, in 10 minutes.
+
 **The story.** A food delivery company gets 5 orders every second in Kafka. Its customers are in MySQL. You want to see the sales live, keep them, and work on this as a team.
 
 ## Before you start
