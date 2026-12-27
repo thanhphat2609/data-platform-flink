@@ -13,6 +13,7 @@ Read in full, from the public repository of [Grab's engineering blog](https://gi
 | 2025 | [Predictive autoscaling](https://engineering.grab.com/ml-predictive-autoscaling-for-flink) | Machine learning sets the CPU; more than 35% saved |
 | 2026 | [Shadow testing](https://engineering.grab.com/enhancing-flink-shadow-testing) | A new version runs beside the old one, before release |
 | 2026 | [One-click ingestion](https://engineering.grab.com/one-click-data-ingestion-platform-with-apache-flink) | Kafka and MySQL changes into tables, in minutes |
+| 2026 | [Move to Iceberg](https://engineering.grab.com/our-journey-to-apache-iceberg-adoption) | Iceberg in place of Hive tables, the most valuable tables first. One query went from 70 seconds to 6 |
 
 **Live SQL:** page → their control service → SQL Gateway → a shared Flink cluster. Kafka topics appear as tables, from a central catalog (Hive Metastore). The first result comes in about 1 minute; with Zeppelin it was about 5.
 

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 800" font-family="Inter, Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1c2530"/></marker></defs>
+<rect width="1000" height="800" fill="#fff"/>
+<rect x="290" y="20" width="420" height="100" rx="14" fill="#e6f1f1" stroke="#0b5f66" stroke-width="3"/>
+<text x="500.0" y="64.0" font-size="30" fill="#1c2530" font-weight="650" text-anchor="middle">Save the state, and stop</text>
+<text x="500.0" y="100.0" font-size="25" fill="#1c2530" font-weight="400" text-anchor="middle">the old version</text>
+<rect x="290" y="190" width="420" height="100" rx="14" fill="#e6f1f1" stroke="#0b5f66" stroke-width="3"/>
+<text x="500.0" y="234.0" font-size="30" fill="#1c2530" font-weight="650" text-anchor="middle">Start the new version</text>
+<text x="500.0" y="270.0" font-size="25" fill="#1c2530" font-weight="400" text-anchor="middle">from the saved state</text>
+<rect x="290" y="360" width="420" height="100" rx="14" fill="#0b5f66" stroke="#0b5f66" stroke-width="3"/>
+<text x="500.0" y="404.0" font-size="30" fill="#fff" font-weight="650" text-anchor="middle">Healthy?</text>
+<text x="500.0" y="440.0" font-size="25" fill="#fff" font-weight="400" text-anchor="middle">watch it for some minutes</text>
+<rect x="40" y="620" width="400" height="130" rx="14" fill="#e6f1f1" stroke="#0b5f66" stroke-width="3"/>
+<text x="240.0" y="679.0" font-size="30" fill="#1c2530" font-weight="650" text-anchor="middle">Go back</text>
+<text x="240.0" y="715.0" font-size="25" fill="#1c2530" font-weight="400" text-anchor="middle">old version, same state</text>
+<rect x="560" y="620" width="400" height="130" rx="14" fill="#e6f1f1" stroke="#0b5f66" stroke-width="3"/>
+<text x="760.0" y="679.0" font-size="30" fill="#1c2530" font-weight="650" text-anchor="middle">Done</text>
+<text x="760.0" y="715.0" font-size="25" fill="#1c2530" font-weight="400" text-anchor="middle">the new version runs</text>
+<path d="M500 122L500 186" stroke="#1c2530" stroke-width="4" marker-end="url(#a)"/>
+<path d="M500 292L500 356" stroke="#1c2530" stroke-width="4" marker-end="url(#a)"/>
+<path d="M400 462L250 616" stroke="#1c2530" stroke-width="4" marker-end="url(#a)"/>
+<text x="301.0" y="535.0" font-size="25" fill="#1c2530" font-weight="400" text-anchor="end">no</text>
+<path d="M600 462L750 616" stroke="#1c2530" stroke-width="4" marker-end="url(#a)"/>
+<text x="699.0" y="535.0" font-size="25" fill="#1c2530" font-weight="400" text-anchor="start">yes</text>
+</svg>
