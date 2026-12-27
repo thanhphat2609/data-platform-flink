@@ -379,5 +379,4 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `scripts/check_structure.py` | File size, line length, and this list |
 | `scripts/check_styles.py` | No unused CSS class or token; colors only in tokens.css |
 | `scripts/demo_film.py` | Makes demo.mp4 from the recording: short waits, chapters |
-| `scripts/build_book.mjs` | Makes the e-book from `docs/book`: draws the covers and pictures, and calls pandoc |
 | `scripts/test-api.sh` | Runs the API's tests with a Postgres of their own |
