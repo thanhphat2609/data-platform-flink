@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" font-family="Inter, Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1c2530"/></marker></defs>
+<rect width="1000" height="560" fill="#fff"/>
+<rect x="20" y="60" width="230" height="130" rx="14" fill="#e6f1f1" stroke="#0b5f66" stroke-width="3"/>
+<text x="135.0" y="119.0" font-size="30" fill="#1c2530" font-weight="650" text-anchor="middle">Kafka</text>
+<text x="135.0" y="155.0" font-size="25" fill="#1c2530" font-weight="400" text-anchor="middle">new orders</text>
+<rect x="375" y="20" width="270" height="210" rx="14" fill="#0b5f66" stroke="#0b5f66" stroke-width="3"/>
+<text x="510" y="68" font-size="30" fill="#fff" font-weight="650" text-anchor="middle">Flink&#x27;s state</text>
+<text x="510" y="112" font-size="27" fill="#fff" font-weight="400" text-anchor="middle">Hanoi  1,451</text>
+<text x="510" y="152" font-size="27" fill="#fff" font-weight="400" text-anchor="middle">Da Nang  1,426</text>
+<text x="510" y="192" font-size="27" fill="#fff" font-weight="400" text-anchor="middle">Can Tho  1,503</text>
+<rect x="770" y="60" width="210" height="130" rx="14" fill="#e6f1f1" stroke="#0b5f66" stroke-width="3"/>
+<text x="875.0" y="119.0" font-size="30" fill="#1c2530" font-weight="650" text-anchor="middle">Results</text>
+<text x="875.0" y="155.0" font-size="25" fill="#1c2530" font-weight="400" text-anchor="middle">4 rows</text>
+<path d="M250 125L371 125" stroke="#1c2530" stroke-width="4" marker-end="url(#a)"/>
+<path d="M645 125L766 125" stroke="#1c2530" stroke-width="4" marker-end="url(#a)"/>
+<rect x="300" y="400" width="420" height="130" rx="14" fill="#e6f1f1" stroke="#0b5f66" stroke-width="3"/>
+<text x="510.0" y="459.0" font-size="30" fill="#1c2530" font-weight="650" text-anchor="middle">Shared storage</text>
+<text x="510.0" y="495.0" font-size="25" fill="#1c2530" font-weight="400" text-anchor="middle">state, and place in Kafka</text>
+<path d="M450 232L450 396" stroke="#1c2530" stroke-width="4" marker-end="url(#a)"/>
+<text x="434.0" y="322.0" font-size="25" fill="#1c2530" font-weight="400" text-anchor="end">save</text>
+<path d="M570 398L570 234" stroke="#1c2530" stroke-width="4" marker-end="url(#a)" stroke-dasharray="10 8"/>
+<text x="586.0" y="324.0" font-size="25" fill="#1c2530" font-weight="400" text-anchor="start">after a crash</text>
+</svg>

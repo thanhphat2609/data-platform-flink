@@ -1,0 +1,10 @@
+/* For e-readers: no colours for meaning, no fixed sizes, and the reader's own font. */
+h1 { text-align: left; margin: 2em 0 1em; }
+h2 { text-align: left; margin: 1.6em 0 0.5em; }
+img { max-width: 100%; }
+figure { margin: 1.2em 0; page-break-inside: avoid; }
+figcaption { font-size: 0.85em; font-style: italic; margin-top: 0.4em; }
+blockquote { margin: 1.2em 0; padding-left: 0.8em; border-left: 3px solid #555; }
+pre { font-size: 0.8em; white-space: pre-wrap; padding: 0.6em; border: 1px solid #999; }
+table { border-collapse: collapse; margin: 1.2em 0; width: 100%; }
+th, td { border-bottom: 1px solid #999; padding: 0.4em 0.5em; text-align: left; vertical-align: top; }

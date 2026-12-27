@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 800" font-family="Inter, Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1c2530"/></marker></defs>
+<rect width="1000" height="800" fill="#fff"/>
+<rect x="290" y="20" width="420" height="100" rx="14" fill="#e6f1f1" stroke="#0b5f66" stroke-width="3"/>
+<text x="500.0" y="64.0" font-size="30" fill="#1c2530" font-weight="650" text-anchor="middle">A job writes</text>
+<text x="500.0" y="100.0" font-size="25" fill="#1c2530" font-weight="400" text-anchor="middle">new files in a table</text>
+<rect x="290" y="195" width="420" height="100" rx="14" fill="#e6f1f1" stroke="#0b5f66" stroke-width="3"/>
+<text x="500.0" y="239.0" font-size="30" fill="#1c2530" font-weight="650" text-anchor="middle">An event</text>
+<text x="500.0" y="275.0" font-size="25" fill="#1c2530" font-weight="400" text-anchor="middle">“this table has changed”</text>
+<rect x="290" y="370" width="420" height="110" rx="14" fill="#0b5f66" stroke="#0b5f66" stroke-width="3"/>
+<text x="500.0" y="419.0" font-size="30" fill="#fff" font-weight="650" text-anchor="middle">Is it worth it?</text>
+<text x="500.0" y="455.0" font-size="25" fill="#fff" font-weight="400" text-anchor="middle">look at the numbers</text>
+<path d="M500 122L500 191" stroke="#1c2530" stroke-width="4" marker-end="url(#a)"/>
+<path d="M500 297L500 366" stroke="#1c2530" stroke-width="4" marker-end="url(#a)"/>
+<rect x="20" y="640" width="290" height="120" rx="14" fill="#e6f1f1" stroke="#0b5f66" stroke-width="3"/>
+<text x="165.0" y="711.0" font-size="30" fill="#1c2530" font-weight="650" text-anchor="middle">Do nothing</text>
+<rect x="355" y="640" width="290" height="120" rx="14" fill="#e6f1f1" stroke="#0b5f66" stroke-width="3"/>
+<text x="500.0" y="694.0" font-size="30" fill="#1c2530" font-weight="650" text-anchor="middle">Merge</text>
+<text x="500.0" y="730.0" font-size="25" fill="#1c2530" font-weight="400" text-anchor="middle">small files</text>
+<rect x="690" y="640" width="290" height="120" rx="14" fill="#e6f1f1" stroke="#0b5f66" stroke-width="3"/>
+<text x="835.0" y="694.0" font-size="30" fill="#1c2530" font-weight="650" text-anchor="middle">Remove</text>
+<text x="835.0" y="730.0" font-size="25" fill="#1c2530" font-weight="400" text-anchor="middle">old versions, lost files</text>
+<path d="M400 482L190 636" stroke="#1c2530" stroke-width="4" marker-end="url(#a)"/>
+<path d="M500 482L500 636" stroke="#1c2530" stroke-width="4" marker-end="url(#a)"/>
+<path d="M600 482L810 636" stroke="#1c2530" stroke-width="4" marker-end="url(#a)"/>
+</svg>
