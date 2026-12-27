@@ -1,0 +1,8 @@
+# A worker on a real machine: added to worker/docker-compose.yml. It uses the network of the machine itself.
+services:
+  node:
+    network_mode: host
+    networks: !reset null
+    extra_hosts:
+      - kafka:${SAMPLE_HOST}
+      - mysql:${SAMPLE_HOST}

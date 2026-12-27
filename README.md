@@ -2,7 +2,7 @@
 
 A self-service data platform for Apache Flink: explore Kafka with live SQL, turn a working query into a streaming or batch job, and keep the results in Iceberg tables. It runs on Docker, on one master machine and as many workers as you need.
 
-> **Status: milestone 8 of 9, safer releases.** You can explore Kafka topics and database tables with SQL in the browser, copy them into Iceberg tables that stay up to date, turn a query into a job that always runs, build scheduled jobs with several tasks, add Python where SQL is not enough, and work in teams, with reviews, alerts and charts. **Not tested:** SQL Server, real VMs and Azure. See the [roadmap](docs/roadmap.md).
+> **Status: milestone 9 of 9, real machines on Azure.** You can explore Kafka topics and database tables with SQL in the browser, copy them into Iceberg tables that stay up to date, turn a query into a job that always runs, build scheduled jobs with several tasks, add Python where SQL is not enough, and work in teams, with reviews, alerts and charts. The whole demo ran on three Azure VMs. **Not tested:** SQL Server, and a third worker on real VMs. See the [roadmap](docs/roadmap.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/worksheet-dark.png">
@@ -25,7 +25,7 @@ SELECT city, COUNT(*) AS orders, SUM(amount) AS amount FROM orders GROUP BY city
 
 **New here? [The demo](docs/guides/demo.md) goes through everything, step by step.**
 
-More: [run it on your computer](docs/getting-started/local.md), [live SQL](docs/guides/live-sql.md), [streaming jobs](docs/guides/streaming-jobs.md), [batch jobs](docs/guides/batch-jobs.md), [the lake](docs/guides/lake.md), [Python](docs/guides/python.md), [people and reviews](docs/guides/teams.md), [operations](docs/guides/operations.md).
+More: [run it on your computer](docs/getting-started/local.md), [run it on Azure](docs/getting-started/azure.md), [live SQL](docs/guides/live-sql.md), [streaming jobs](docs/guides/streaming-jobs.md), [batch jobs](docs/guides/batch-jobs.md), [the lake](docs/guides/lake.md), [Python](docs/guides/python.md), [people and reviews](docs/guides/teams.md), [operations](docs/guides/operations.md).
 
 ## How it fits together
 
@@ -74,7 +74,7 @@ More in the [architecture overview](docs/architecture/overview.md).
 | [`apps/web`](apps/web) | the web app: React and TypeScript |
 | [`apps/api`](apps/api) | the API: Python, FastAPI, Postgres |
 | [`apps/runner`](apps/runner) | checks and starts jobs with Python in them |
-| [`infrastructure`](infrastructure/README.md) | Flink image, master, worker, and the local cluster |
+| [`infrastructure`](infrastructure/README.md) | Flink image, master, worker, the local cluster, and real machines |
 | [`tests`](tests/cluster) | tests that break the running cluster |
 | [`docs`](docs/index.md) | all documentation |
 | [`scripts`](scripts) | checks that CI runs |

@@ -1,0 +1,7 @@
+# Opens the sample Kafka and MySQL to the other machines: added to non-prod/services.yml. For the demo only: their
+# passwords are in the repository, so the firewall must keep them inside the private network.
+services:
+  kafka:
+    ports: ["9092:9092"]
+  mysql:
+    ports: ["3306:3306"]

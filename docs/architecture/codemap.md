@@ -312,6 +312,8 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `apps/web/e2e/screenshots.spec.ts` | Takes the pictures of the docs |
 | `apps/web/e2e/demo.spec.ts` | Does the steps of `docs/guides/demo.md`, and films them |
 | `apps/web/e2e/demo.parts.ts` | The SQL of the demo, and what it presses again and again |
+| `apps/web/e2e/demo.proof.ts` | The end of the demo: Flink's own page, and the files in Azure |
+| `apps/web/e2e/azure.ts` | Asks Azure which files are in the storage |
 | `apps/web/e2e/camera.ts` | The recorder of the demo: chapters, captions, pictures |
 | `apps/web/e2e/connections.spec.ts` | Connect a database and query it |
 | `apps/web/e2e/lake.spec.ts` | The files of a table are merged and cleaned |
@@ -344,6 +346,16 @@ Where to find what. **Add a line when you add a file**: CI checks that every fil
 | `infrastructure/non-prod/sample-data/shop.sql` | The sample database: customers, and a table for daily results |
 | `infrastructure/non-prod/scripts/cluster.sh` | Start, stop, scale, open a SQL prompt. `make` calls it |
 | `infrastructure/non-prod/scripts/create-buckets.sh` | Creates the buckets for Flink's state and for the lake |
+
+## Real machines
+
+| File | What it does |
+|---|---|
+| `infrastructure/prod/cluster.env` | Images, storage and sizes there. Addresses and secrets come from GitHub |
+| `infrastructure/prod/master.yml` | The master uses the network of its machine, and the identity that Azure gives it |
+| `infrastructure/prod/worker.yml` | A worker uses the network of its machine |
+| `infrastructure/prod/samples.yml` | Opens the sample Kafka and MySQL to the other machines, for the demo |
+| `infrastructure/prod/scripts/deploy.sh` | Builds, sends the image to the workers and starts everything. `.github/workflows/deploy.yml` calls it |
 
 ## Tests
 

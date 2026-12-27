@@ -3,7 +3,8 @@
 A self-service platform for Apache Flink: explore with live SQL, then turn a working query into a streaming or batch
 job. It runs on Docker, on one master machine and as many workers as needed.
 
-**Now:** milestones 0 to 8 are built. Next is milestone 9, real VMs on Azure.
+**Now:** milestones 0 to 8 are built, and milestone 9 runs: one master and two workers on Azure. Still open there: a third
+worker, and the first run of the deploy workflow.
 
 ## Principles
 
@@ -96,7 +97,7 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 - [x] Streaming jobs that follow every change of a database
 - [x] Copies by schedule that replace the whole table (added after milestone 8)
 - A form for copies was built, and removed again: [decision 0008](adr/0008-no-ingestion-feature.md)
-- [ ] The same on Azure Data Lake Storage (milestone 9)
+- [x] The same on Azure storage (milestone 9)
 
 ### 7. Iceberg maintenance
 
@@ -114,7 +115,17 @@ job. It runs on Docker, on one master machine and as many workers as needed.
 - [x] The result is shown in the review and before a deploy
 - [x] Advice about the size of each job, from its numbers
 
-The checklist of milestone 9 is written when it starts.
+### 9. Real VMs on Azure
+
+- [x] The same Compose files on real machines, with the network of each machine: `infrastructure/prod`
+- [x] States and the lake in Azure Blob Storage
+- [x] One script puts a new version on all machines; a workflow calls it, with a switch to turn it off
+- [x] The whole [demo](guides/demo.md) runs there
+- [x] A lost worker: its jobs go on from their saved state on the other one
+- [x] All machines restart, and everything comes back by itself
+- [ ] The first run of the deploy workflow
+- [ ] A third worker joins
+
 
 ## Known limits
 
@@ -141,7 +152,7 @@ The checklist of milestone 9 is written when it starts.
 - Merging files of large tables, with many gigabytes.
 - Tests of versions with input of many gigabytes, and the advice about sizes on a busy cluster.
 - Alerts to a real Slack. The tests use a small server that takes the same message.
-- Real VMs, the firewall between them, and Azure storage (milestone 9).
+- On real VMs: a third worker, a deployment from GitHub, and more than one demo's worth of data.
 - Losing the whole master machine, or the shared storage. The JobManager alone is tested.
 
 ## Maybe later

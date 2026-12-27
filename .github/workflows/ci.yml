@@ -27,6 +27,13 @@ jobs:
           for file in master/docker-compose.yml worker/docker-compose.yml non-prod/services.yml; do
             docker compose --env-file non-prod/cluster.env -f "$file" config -q
           done
+          export MASTER_HOST=10.0.0.4 SAMPLE_HOST=10.0.0.5 STORAGE_ACCOUNT=example STORAGE_KEY=example
+          export DATABASE_PASSWORD=example SECRET_KEY=example LAKE_SECRET=example
+          export ADMIN_EMAIL=a@b.c ADMIN_PASSWORD=example
+          for pair in master/docker-compose.yml:prod/master.yml worker/docker-compose.yml:prod/worker.yml \
+            non-prod/services.yml:prod/samples.yml; do
+            docker compose --env-file prod/cluster.env -f "${pair%:*}" -f "${pair#*:}" config -q
+          done
       - run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
 
   api:

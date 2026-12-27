@@ -1,0 +1,27 @@
+# The master on a real machine: added to master/docker-compose.yml. The containers use the network of the machine
+# itself, so the workers reach them at its private address. The firewall must keep that network closed.
+services:
+  node:
+    network_mode: host
+    networks: !reset null
+    extra_hosts: &sample-hosts
+      - kafka:${SAMPLE_HOST}
+      - mysql:${SAMPLE_HOST}
+
+  # It keeps a network of its own, so the Python of users does not reach the database. Only this machine reaches it.
+  python-runner:
+    ports: ["127.0.0.1:8086:8086"]
+    extra_hosts: *sample-hosts
+
+  api:
+    environment:
+      DPF_PYTHON_RUNNER: http://127.0.0.1:8086
+
+  # It writes to the storage as the identity that Azure gives this machine, without a password. The settings of an app
+  # registration must be gone for that. The flag: it hands out no short-lived keys, because Flink has the storage key.
+  catalog:
+    environment:
+      AZURE_TENANT_ID: !reset null
+      AZURE_CLIENT_ID: !reset null
+      AZURE_CLIENT_SECRET: !reset null
+      JAVA_OPTS_APPEND: -Dpolaris.features."SKIP_CREDENTIAL_SUBSCOPING_INDIRECTION"=true

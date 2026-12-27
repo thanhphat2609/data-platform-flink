@@ -38,12 +38,9 @@ def main() -> None:
     notes = json.loads((FOLDER / "demo.json").read_text(encoding="utf-8"))
     pieces = parts(notes["waits"], notes["seconds"])
     (FOLDER / "chapters.txt").write_text(chapters(notes, pieces), encoding="utf-8")
-    cuts = [
-        f"[0:v]trim={start:.3f}:{end:.3f},setpts=(PTS-STARTPTS)/{speed:.3f}[p{number}]"
-        for number, (start, end, speed) in enumerate(pieces)
-    ]
-    joined = "".join(f"[p{number}]" for number in range(len(pieces)))
-    graph = ";".join([*cuts, f"{joined}concat=n={len(pieces)},crop=1920:1080:0:0,fps=30,format=yuv420p[film]"])
+    # Each frame gets its new time. In one pass: cutting the film into parts needs a lot of memory.
+    saved = [f"(clip(T,{start:.3f},{end:.3f})-{start:.3f})*{1 - 1 / speed:.5f}" for start, end, speed in pieces]
+    graph = f"[0:v]setpts='(T-{'-'.join(saved)})/TB',crop=1920:1080:0:0,fps=30,format=yuv420p[film]"
     command = ["ffmpeg", "-y", "-loglevel", "error", "-i", "demo.webm", "-i", "chapters.txt"]
     command += ["-filter_complex", graph, "-map", "[film]", "-map_metadata", "1", "-map_chapters", "1"]
     command += ["-c:v", "libx264", "-crf", "24", "-preset", "medium", "-movflags", "+faststart", "demo.mp4"]

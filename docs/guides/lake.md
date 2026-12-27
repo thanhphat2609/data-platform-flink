@@ -56,7 +56,7 @@ Jobs and queries go on meanwhile. If the work fails, the table stays as it was, 
 - `LAKE_SECRET` can read and change every table of the lake. It is for you, not for users.
 - Jobs hold the key of the storage. Python code of users can read it: another reason for reviews.
 - The platform [looks after the files](#its-files-are-looked-after) by itself.
-- For Azure, set `LAKE_LOCATION` to `abfss://…`, `LAKE_STORAGE` and `LAKE_FILES` to Azure's settings, and the three `AZURE_…` settings. **Not tested yet** (milestone 9).
+- On Azure, Flink reaches the files with the key of the storage account, and the catalog as the identity of the master: [Run it on Azure](../getting-started/azure.md).
 - Looking after files runs as short jobs on the **Python** cluster, one at a time, so it takes no slot from the SQL jobs. One round merges at most 10 GB; the rest follows in the next one.
 - Its settings are of the API: `DPF_LOOK_AFTER_LAKE_EVERY_SECONDS` (300), `DPF_LAKE_MERGE_AFTER_FILES` (50), `DPF_LAKE_KEEP_HOURS` (48), `DPF_LAKE_UNUSED_HOURS` (72).
 - **A backup older than `DPF_LAKE_KEEP_HOURS` cannot bring the lake back**: its files are deleted. Never set it lower than the time between two backups, and `DPF_LAKE_UNUSED_HOURS` never lower than it.

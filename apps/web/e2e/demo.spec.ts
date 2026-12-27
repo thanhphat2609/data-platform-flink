@@ -25,6 +25,7 @@ import {
   openJob,
   runNow,
 } from "./demo.parts";
+import { finish } from "./demo.proof";
 import { rows, run, SHOP, stop, write } from "./helpers";
 
 test.skip(!process.env.DEMO, "only for make demo");
@@ -293,7 +294,7 @@ test("the demo", async ({ page }) => {
     await film.say("Many small files become few large ones. The platform also does this by itself.");
     await film.picture("lake");
     await page.keyboard.press("Escape");
-    await film.chapter("That is the whole way", "Topic → live SQL → tested job → lake, for the whole team");
+    await finish(page, film);
   });
   await film.stop();
 });

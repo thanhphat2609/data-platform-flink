@@ -9,6 +9,8 @@ Docker Compose only. Each machine runs one Compose file:
 
 On your computer, `infrastructure/non-prod` starts the same two files as separate Compose projects, so each acts like a machine of its own. It adds what real machines get from elsewhere: Kafka, object storage and a MySQL database with customers.
 
+On real machines, `infrastructure/prod` adds to the same two files that the containers use the network of the machine itself, so the workers reach the master at its private address. How to set it up: [Run it on Azure](../getting-started/azure.md).
+
 ## One address for each machine
 
 Every file has a small container called `node`. It does nothing but own the network; the other containers share it. So a machine has one address and each process has its own port, as on a real server.
@@ -29,7 +31,7 @@ Every file has a small container called `node`. It does nothing but own the netw
 | 6231, 6232 | worker | TaskManager jobs: messages, data |
 | 6331, 6332 | worker | TaskManager python: messages, data |
 
-Flink has no sign-in of its own. **Whoever reaches these ports can run code on the cluster.** Locally, only the ports from 8080 to 8085 are open, and only on `127.0.0.1`. On real machines a firewall must keep all of them inside the private network (milestone 9).
+Flink has no sign-in of its own. **Whoever reaches these ports can run code on the cluster.** Locally, only the ports from 8080 to 8085 are open, and only on `127.0.0.1`. On real machines a firewall must keep all of them inside the private network. Between the machines all ports must be open: Flink also uses random ones, for the rows of a live query and for its numbers.
 
 ## Settings
 
@@ -58,7 +60,8 @@ The Compose files hold no address, size or password. They read these settings (l
 | `LAKE_LOCATION` | Where the files of the lake go |
 | `LAKE_STORAGE`, `LAKE_FILES` | JSON: what the catalog knows about that storage, and what Flink needs besides. Holds a key |
 | `LAKE_SECRET` | The password of the platform at the catalog. At least 32 characters. The catalog takes it when it starts for the first time |
-| `AWS_…` or `AZURE_…` | How the catalog itself reaches the storage |
+| `AWS_…` or `AZURE_…` | How the catalog itself reaches the storage. Not needed on an Azure machine with an identity of its own |
+| `SAMPLE_HOST` | Real machines only: the worker that runs the sample Kafka and MySQL. The deploy script sets it |
 | `COOKIE_SECURE` | `true` with https. `false` only for http on one computer |
 
 ## Versions
@@ -80,4 +83,4 @@ The Compose files hold no address, size or password. They read these settings (l
 
 ## Not tested
 
-Real machines, their firewall, Docker networks across machines, and Azure Blob. The image has Flink's Azure plugin, but nothing has used it yet.
+A third worker on real machines, and an Azure storage account with a hierarchical namespace.

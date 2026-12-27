@@ -6,6 +6,8 @@ One walk through the whole platform: from a Kafka topic to a tested job, a daily
 
 ## Before you start
 
+On real machines, follow [Run it on Azure](../getting-started/azure.md) instead of this part.
+
 Begin with an empty platform. `make down` deletes everything that you made in it before.
 
 ```bash
@@ -269,11 +271,37 @@ FROM orders
 
 ![Files before and after](../images/demo/lake.png)
 
-## 13. Lose a machine, and add one
+## 13. See that it is real
+
+Everything above went through the platform's own pages. Now ask Flink and the storage themselves.
+
+On your computer, open http://localhost:8082. On [Azure](../getting-started/azure.md), open a tunnel for it first: `ssh -L 8082:localhost:8082 …`.
+
+1. **Overview**: the jobs that run now, with the names that you gave them.
+
+![Flink's own page: two jobs run](../images/demo/flink-overview.png)
+
+2. **Completed Jobs**: old versions, tests, and the tasks of the batch jobs. The number at the end of a name belongs to one start of it.
+
+![Jobs that are over](../images/demo/flink-completed.png)
+
+3. **Task Managers**: one line for each worker, with its address.
+
+![Two workers](../images/demo/flink-workers.png)
+
+The live queries are on port 8081, and the jobs with Python on port 8085.
+
+4. On Azure, open the storage account in the portal, then **Storage browser → Blob containers**. `flink-lake` has the rows of the lake, and `flink-state` the saved states of the jobs.
+
+![The newest files of the lake, as Azure lists them](../images/demo/azure-lake.png)
+
+**You see** new files all the time, while the job *Keep all orders* runs.
+
+## 14. Lose a machine, and add one
 
 This part is not in the film, because it needs a terminal.
 
-Pull the plug of worker 2:
+On your computer, pull the plug of worker 2:
 
 ```bash
 docker kill $(docker ps -q --filter label=com.docker.compose.project=flink-worker-2)
@@ -311,4 +339,4 @@ This deletes all local data.
 
 ## The film
 
-`make demo` does steps 1 to 12 by itself on an empty platform, films them, and takes the pictures of this page again. **It deletes the tables, jobs and people of the local platform first.** The film is then in `apps/web/test-results/demo/demo.mp4`. It needs `ffmpeg`.
+`make demo` does steps 1 to 12 by itself on an empty platform (13 too, when `STORAGE_ACCOUNT` and `STORAGE_KEY` are set), films them, and takes the pictures of this page again. **It deletes the tables, jobs and people of the local platform first.** The film is then in `apps/web/test-results/demo/demo.mp4`. It needs `ffmpeg`.

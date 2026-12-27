@@ -1,0 +1,36 @@
+name: deploy
+# Started by hand: Actions → deploy → Run workflow. It runs on the master, where a runner waits for it, so no port is
+# open to GitHub. What to set first: docs/getting-started/azure.md.
+# Does nothing unless the repository variable PROD_DEPLOY_ENABLED is "true". Set it to "false" before you delete the
+# machines.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.PROD_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, flink-master]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      # Always the same folder: containers with a file from it would start again when its path changes.
+      - run: |
+          rsync -a --delete --exclude .git ./ ~/data-platform-flink/
+          ~/data-platform-flink/infrastructure/prod/scripts/deploy.sh
+        env:
+          MASTER_HOST: ${{ vars.MASTER_HOST }}
+          WORKER_HOSTS: ${{ vars.WORKER_HOSTS }}
+          STORAGE_ACCOUNT: ${{ vars.STORAGE_ACCOUNT }}
+          ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
+          STORAGE_KEY: ${{ secrets.STORAGE_KEY }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          SECRET_KEY: ${{ secrets.SECRET_KEY }}
+          LAKE_SECRET: ${{ secrets.LAKE_SECRET }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}

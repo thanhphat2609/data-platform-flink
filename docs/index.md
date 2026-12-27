@@ -3,6 +3,7 @@
 | I want to… | |
 |---|---|
 | Try it | [Run it on your computer](getting-started/local.md) |
+| Run it on real machines | [Run it on Azure](getting-started/azure.md) |
 | See everything once, step by step | [The demo](guides/demo.md) |
 | Explore Kafka with SQL | [Live SQL](guides/live-sql.md) |
 | Run a query all the time | [Streaming jobs](guides/streaming-jobs.md) |
