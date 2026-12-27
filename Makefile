@@ -1,7 +1,7 @@
 CLUSTER := infrastructure/non-prod/scripts/cluster.sh
 RUFF := uvx ruff@0.17.6
 
-.PHONY: help up down status worker sql test test-api test-runner test-web screenshots demo book lint format
+.PHONY: help up down status worker sql test test-api test-runner test-web screenshots demo lint format
 
 help: ## Show this list
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 14
@@ -40,10 +40,6 @@ screenshots: ## Take the pictures in docs/images again, on the running platform 
 demo: ## Film docs/guides/demo.md, on the running platform (deletes as test-web does). Needs ffmpeg
 	cd apps/web && npm ci --no-audit --no-fund && npx playwright install chromium && npm run demo
 	python3 scripts/demo_film.py
-
-book: ## Make the e-book from docs/book, in dist/. Needs pandoc
-	cd apps/web && npm ci --no-audit --no-fund
-	node scripts/build_book.mjs
 
 lint: ## Everything CI checks without Docker images
 	python3 scripts/check_structure.py
